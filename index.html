@@ -302,6 +302,7 @@ function ouvir(){
   onSnapshot(collection(db,"es_itens"),s=>{S.es.itens={};s.forEach(d=>S.es.itens[d.id]=d.data());render();},erro);
   onSnapshot(collection(db,"es_kits"),s=>{S.es.kits={};s.forEach(d=>S.es.kits[d.id]=d.data());render();},erro);
   onSnapshot(collection(db,"es_loc"),s=>{S.es.loc={};s.forEach(d=>S.es.loc[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"es_cats"),s=>{S.es.cats={};s.forEach(d=>S.es.cats[d.id]=d.data());render();},erro);
 }
 
 document.addEventListener("change",e=>{
@@ -779,7 +780,8 @@ const ES_DEST={"Evento":"#8b5cf6","Showroom":"#06b6d4","Manutenção":"#f59e0b",
 let esEdit=null, esEditKit=null, esEditLoc=null, esImgTmp=null, esBusca="", esFiltroCat="", esFiltroLoc="todas";
 const hojeISO=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 const esItens=()=>Object.entries(S.es.itens||{}).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
-const esCats=()=>[...new Set([...ES_CAT_PADRAO,...Object.values(S.es.itens||{}).map(i=>i.cat).filter(Boolean)])];
+const esCats=()=>[...new Set([...ES_CAT_PADRAO,...Object.values(S.es.cats||{}).map(c=>c.nome),...Object.values(S.es.itens||{}).map(i=>i.cat)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const esSlug=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-");
 const esCodigo=()=>{const n=Math.max(0,...Object.values(S.es.itens||{}).map(i=>parseInt(String(i.codigo||"").replace(/\D/g,""),10)||0));return "E"+String(n+1).padStart(3,"0");};
 const esCorCat=c=>ES_CORES[[...(c||"")].reduce((a,ch)=>a+ch.charCodeAt(0),0)%ES_CORES.length];
 const pill=(t,c)=>`<span class="es-pill" style="background:${c}22;color:${c};border:1px solid ${c}55">${t}</span>`;
@@ -906,6 +908,7 @@ function esItensHtml(adm){
     <label>Tipo</label>
     <input id="eiCat" list="esCatList" type="text" placeholder="Ex: LED, Painel, Cabos" value="${esc(ed.cat||"")}">
     <datalist id="esCatList">${esCats().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+    <div class="es-filtros">${esCats().map(c=>`<button class="sec" type="button" data-a="esPickCat" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>
     <label>Nome</label><input id="eiNome" type="text" placeholder="Ex: Painel LED P3 outdoor" value="${esc(ed.nome||"")}">
     <label>Modelo / variação</label><input id="eiModelo" type="text" placeholder="Ex: P3, 500x500" value="${esc(ed.modelo||"")}">
     <div class="row"><div style="flex:1"><label>Placas</label><input id="eiPlacas" type="number" min="0" value="${ed.placas||""}"></div>
@@ -1496,6 +1499,7 @@ document.addEventListener("click",async e=>{
       }
       case "hkModo": view.hkModo=v; render(); break;
       case "esAba": esAba=v; render(); break;
+      case "esPickCat": $("#eiCat").value=v; break;
       case "esFiltroLoc": esFiltroLoc=v; render(); break;
       case "esSalvarItem": {
         const nome=$("#eiNome").value.trim();
@@ -1508,6 +1512,7 @@ document.addEventListener("click",async e=>{
           obs:$("#eiObs").value.trim(), link:$("#eiLink").value.trim(),
           img:esImgTmp||(antes&&antes.img)||"", codigo:antes?antes.codigo:esCodigo()
         };
+        if(!esCats().includes(obj.cat)) await setDoc(doc(db,"es_cats",esSlug(obj.cat)),{nome:obj.cat});
         await setDoc(doc(db,"es_itens",esEdit||crypto.randomUUID()),obj);
         esEdit=null; esImgTmp=null; toast("Item salvo"); break;
       }
