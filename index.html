@@ -139,6 +139,27 @@ input:focus,select:focus,textarea:focus{border-color:#f472b6;box-shadow:0 0 0 3p
 .trilha a:hover{background:linear-gradient(135deg,#8b5cf6,#ec4899)}
 .mfhl{background:rgba(236,72,153,.14)}
 .badge-mf{color:#f9a8d4}
+/* ===== Estoque visual ===== */
+.es-wrap{background:linear-gradient(135deg,rgba(139,92,246,.14),rgba(236,72,153,.08));border:1px solid var(--line);border-radius:22px;padding:16px;margin-top:18px}
+.es-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.es-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:8px;margin-bottom:12px}
+.es-kpi{background:var(--card);border-radius:14px;padding:10px;border:1px solid var(--line)}
+.es-kpi b{display:block;font-size:22px;margin-top:2px}
+.es-kpi small{color:var(--mut)}
+.es-bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.es-bar input,.es-bar select{flex:1;min-width:150px}
+.es-cat{margin:18px 0 6px;font-weight:800;font-size:15px;background:linear-gradient(90deg,#8b5cf6,#ec4899);-webkit-background-clip:text;color:transparent}
+.es-item{background:var(--card);border:1px solid var(--line);border-left:4px solid #8b5cf6;border-radius:16px;padding:12px;margin:8px 0}
+.es-thumb{width:72px;height:72px;object-fit:cover;border-radius:14px;flex:none}
+.es-thumb-vazio{display:grid;place-items:center;font-size:26px;background:linear-gradient(135deg,var(--c,#8b5cf6),#1e1b4b)}
+.es-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600}
+.es-bar2{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:8px}
+.es-bar2>div{height:100%;background:linear-gradient(90deg,#22c55e,#86efac)}
+.es-stepper{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:4px 6px}
+.es-stepper b{min-width:26px;text-align:center}
+.es-stepper button{padding:2px 10px;border-radius:999px;min-width:0}
+.es-empty{text-align:center;padding:24px;border:1px dashed var(--line);border-radius:16px;color:var(--mut)}
+.es-filtros{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 </style>
 </head>
 <body>
@@ -298,6 +319,11 @@ document.addEventListener("change",e=>{
     const p=document.getElementById("eiPrev"); if(p){p.src=esImgTmp; p.style.display="block";}
   };
   im.src=URL.createObjectURL(e.target.files[0]);
+});
+
+document.addEventListener("change",e=>{
+  if(e.target.id==="esBusca"){ esBusca=e.target.value; render(); }
+  if(e.target.id==="esFiltroCat"){ esFiltroCat=e.target.value; render(); }
 });
 
 onAuthStateChanged(auth,u=>{
@@ -748,15 +774,18 @@ function iniciarGPS(){
 
 // ===== Estoque (base: Estoque NOW) =====
 const ES_CAT_PADRAO=["LED","Painel","Sistema / Controladora","Cabos","Estrutura","Iluminação","Som","Energia","Ferramentas","Outros"];
-let esEdit=null, esImgTmp=null;
+const ES_CORES=["#8b5cf6","#ec4899","#06b6d4","#f59e0b","#22c55e","#f97316","#3b82f6"];
+const ES_DEST={"Evento":"#8b5cf6","Showroom":"#06b6d4","Manutenção":"#f59e0b","Outro":"#94a3b8"};
+let esEdit=null, esEditKit=null, esEditLoc=null, esImgTmp=null, esBusca="", esFiltroCat="", esFiltroLoc="todas";
 const hojeISO=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 const esItens=()=>Object.entries(S.es.itens||{}).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
 const esCats=()=>[...new Set([...ES_CAT_PADRAO,...Object.values(S.es.itens||{}).map(i=>i.cat).filter(Boolean)])];
 const esCodigo=()=>{const n=Math.max(0,...Object.values(S.es.itens||{}).map(i=>parseInt(String(i.codigo||"").replace(/\D/g,""),10)||0));return "E"+String(n+1).padStart(3,"0");};
-const chip=(t,c)=>`<span style="padding:3px 9px;border-radius:999px;background:var(--line);font-size:12px;white-space:nowrap;${c||""}">${t}</span>`;
+const esCorCat=c=>ES_CORES[[...(c||"")].reduce((a,ch)=>a+ch.charCodeAt(0),0)%ES_CORES.length];
+const pill=(t,c)=>`<span class="es-pill" style="background:${c}22;color:${c};border:1px solid ${c}55">${t}</span>`;
 function esPorCat(entries){
   const g={};
-  entries.forEach(e=>{const c=e[1].cat||"Sem categoria";(g[c]=g[c]||[]).push(e);});
+  entries.forEach(e=>{const c=e[1].cat||"Sem tipo";(g[c]=g[c]||[]).push(e);});
   return Object.keys(g).sort().map(c=>[c,g[c]]);
 }
 function esSaidaHoje(itemId,destino){
@@ -810,56 +839,71 @@ function esLinhas(texto,expandeKits){
   });
   return {itens,ign};
 }
-
+function esTotais(){
+  const t={itens:0,gal:0,ev:0,sh:0,man:0,at:0};
+  esItens().forEach(([id])=>{const r=esResumo(id);t.itens++;t.gal+=r.gal;t.ev+=r.ev;t.sh+=r.sh;t.man+=r.man;t.at+=r.at;});
+  return t;
+}
+function esBarra(){
+  return `<div class="es-bar"><input id="esBusca" type="search" placeholder="Buscar por nome, código, modelo" value="${esc(esBusca)}">
+    <select id="esFiltroCat"><option value="">Todos os tipos</option>${esCats().map(c=>`<option ${c===esFiltroCat?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`;
+}
+function esPassa(it){
+  if(esFiltroCat && (it.cat||"")!==esFiltroCat) return false;
+  const q=esBusca.trim().toLowerCase();
+  if(!q) return true;
+  return [it.nome,it.modelo,it.codigo,it.cat,it.obs].some(x=>String(x||"").toLowerCase().includes(q));
+}
 function telaEstoque(){
+  const t=esTotais();
   const abas=[["galpao","Galpão agora"],["itens","Cadastro"],["kits","Kits"],["loc","Saídas"],["disp","Disponibilidade"]];
-  let h=`<section class="secsec"><h2 class="secao">📦 Estoque</h2>
+  const kpi=(n,l,c)=>`<div class="es-kpi" style="border-top:3px solid ${c}"><small>${l}</small><b style="color:${c}">${n}</b></div>`;
+  let h=`<section class="es-wrap">
+    <div class="es-head"><span style="font-size:28px">📦</span><div><h2 class="secao" style="margin:0">Estoque</h2><small class="mut">galpão, saídas e manutenção</small></div></div>
+    <div class="es-kpis">${kpi(t.itens,"Itens","#8b5cf6")}${kpi(t.gal,"No galpão","#22c55e")}${kpi(t.ev,"Em evento","#ec4899")}${kpi(t.sh,"Showroom","#06b6d4")}${kpi(t.man,"Manutenção","#f59e0b")}${kpi(t.at,"Atrasadas",t.at?"#ef4444":"#64748b")}</div>
     <div class="tabs">${abas.map(([k,n])=>`<button class="${esAba===k?"on":""}" data-a="esAba" data-v="${k}">${n}</button>`).join("")}</div>`;
   if(esEtiq&&S.es.itens[esEtiq]) h+=esEtiquetaHtml(esEtiq);
   const f={galpao:esGalpaoHtml,itens:esItensHtml,kits:esKitsHtml,loc:esLocHtml,disp:esDispHtml}[esAba]||esGalpaoHtml;
   return h+f(isAdmin())+`</section>`;
 }
-
 function esGalpaoHtml(){
   const itens=esItens();
-  if(!itens.length) return `<p class="vazio">Cadastre itens na aba Cadastro.</p>`;
-  const t=itens.reduce((a,[id])=>{const r=esResumo(id);a.gal+=r.gal;a.ev+=r.ev;a.sh+=r.sh;a.man+=r.man;return a;},{gal:0,ev:0,sh:0,man:0});
-  const resumo=`<div class="card"><b>Resumo geral</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:8px">${chip("No galpão "+t.gal,"color:#86efac")}${chip("Em evento "+t.ev)}${chip("Showroom "+t.sh)}${chip("Manutenção "+t.man)}</div></div>`;
-  const grupos=esPorCat(itens).map(([cat,lista])=>`<h3 style="margin:14px 0 6px">${esc(cat)}</h3>`+lista.map(([id,it])=>{
+  if(!itens.length) return `<div class="es-empty">Nenhum item cadastrado ainda. Vá em Cadastro para começar.</div>`;
+  const visiveis=itens.filter(([,it])=>esPassa(it));
+  return esBarra()+(visiveis.length?esPorCat(visiveis).map(([cat,lista])=>`<div class="es-cat">${esc(cat)}</div>`+lista.map(([id,it])=>{
     const r=esResumo(id);
-    return `<div class="card" style="padding:10px 12px"><div class="tt"><b>${esc(it.nome)}</b><span class="qtd" style="color:${r.gal>0?"#86efac":"#fca5a5"}">galpão ${r.gal}</span></div>
-      <small class="mut">evento ${r.ev} · showroom ${r.sh} · manutenção ${r.man}${r.outros?` · outros ${r.outros}`:""} · total ${r.tot}${r.at?` · <span style="color:#fca5a5">atrasado ${r.at}</span>`:""}</small></div>`;
-  }).join("")).join("");
-  return resumo+grupos;
+    return `<div class="es-item" style="border-left-color:${esCorCat(it.cat)};padding:10px 12px">
+      <div class="tt"><b>${esc(it.nome)}</b><span style="font-weight:700;color:${r.gal>0?"#22c55e":"#ef4444"}">${r.gal} no galpão</span></div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${pill("Evento "+r.ev,ES_DEST["Evento"])}${pill("Showroom "+r.sh,ES_DEST["Showroom"])}${pill("Manutenção "+r.man,ES_DEST["Manutenção"])}${r.outros?pill("Outros "+r.outros,ES_DEST["Outro"]):""}${r.at?pill("Atrasado "+r.at,"#ef4444"):""}${pill("Total "+r.tot,"#64748b")}</div></div>`;
+  }).join("")).join(""):`<div class="es-empty">Nenhum item com esse filtro.</div>`);
 }
-
 function esCardItem(id,it,adm){
-  const r=esResumo(id);
-  const img=it.img?`<img src="${it.img}" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:12px;flex:none">`:`<div style="width:72px;height:72px;border-radius:12px;background:var(--line);display:grid;place-items:center;flex:none;font-size:26px">📦</div>`;
+  const r=esResumo(id), cor=esCorCat(it.cat);
+  const pct=r.tot?Math.round(r.gal/r.tot*100):0;
+  const thumb=it.img?`<img src="${it.img}" alt="" class="es-thumb">`:`<div class="es-thumb es-thumb-vazio" style="--c:${cor}">📦</div>`;
   const specs=[it.modelo,it.placas?`${it.placas} placa(s)`:"",it.modulos?`${it.modulos} módulo(s)`:""].filter(Boolean).join(" · ");
-  return `<div class="card"><div class="row" style="align-items:flex-start;gap:12px">${img}<div style="flex:1;min-width:0">
-    <div class="tt"><b>${esc(it.nome)}</b><span class="qtd" style="color:${r.gal>0?"#86efac":"#fca5a5"}">${r.gal} no galpão</span></div>
-    <small class="mut">${esc(it.codigo||"")}${specs?" · "+esc(specs):""}</small>
-    <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${chip("Total "+r.tot)}${chip("Evento "+r.ev)}${chip("Showroom "+r.sh)}${chip("Manutenção "+r.man)}${r.outros>0?chip("Outros "+r.outros):""}${r.at?chip("Atrasado "+r.at,"color:#fca5a5"):""}</div>
+  const stepper=(campo,valor,rotulo)=>`<div class="es-stepper"><small class="mut">${rotulo}</small><button class="sec" data-a="esAjusta" data-v="${id}|${campo}|-1">−</button><b>${valor}</b><button class="sec" data-a="esAjusta" data-v="${id}|${campo}|1">+</button></div>`;
+  return `<div class="es-item" style="border-left-color:${cor}">
+    <div class="row" style="align-items:flex-start;gap:12px">${thumb}<div style="flex:1;min-width:0">
+      <div class="tt"><b>${esc(it.nome)}</b><span style="font-weight:700;color:${r.gal>0?"#22c55e":"#ef4444"}">${r.gal} no galpão</span></div>
+      <small class="mut">${esc(it.codigo||"")} · ${esc(it.cat||"")}${specs?" · "+esc(specs):""}</small>
+      <div class="es-bar2"><div style="width:${pct}%"></div></div>
+      <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${pill("Evento "+r.ev,ES_DEST["Evento"])}${pill("Showroom "+r.sh,ES_DEST["Showroom"])}${pill("Manutenção "+r.man,ES_DEST["Manutenção"])}${r.outros>0?pill("Outros "+r.outros,ES_DEST["Outro"]):""}${r.at?pill("Atrasado "+r.at,"#ef4444"):""}</div>
     </div></div>
     ${it.obs?`<small class="mut">${esc(it.obs)}</small>`:""}
-    ${adm?`<div class="row" style="margin-top:8px;flex-wrap:wrap;gap:6px">
-      <input id="eqt_${id}" type="number" min="0" value="${Number(it.qtd)||0}" style="width:90px" placeholder="Total">
-      <input id="eqm_${id}" type="number" min="0" value="${Number(it.manut)||0}" style="width:90px" placeholder="Manut.">
-      <button class="sec" data-a="esSalvarQtd" data-v="${id}">Salvar</button>
-      <button class="sec" data-a="esEditar" data-v="${id}">Editar</button>
-      <button class="sec" data-a="esEtiqueta" data-v="${id}">Etiqueta</button>
-      <button class="perigo" data-a="esDelItem" data-v="${id}">Excluir</button></div>`:""}</div>`;
+    ${adm?`<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:10px;align-items:center">${stepper("qtd",r.tot,"Total")}${stepper("manut",r.man,"Manut.")}
+      <div class="row" style="gap:6px;margin-left:auto;flex-wrap:wrap"><button class="sec" data-a="esEditar" data-v="${id}">Editar</button><button class="sec" data-a="esDuplicar" data-v="${id}">Duplicar</button><button class="sec" data-a="esEtiqueta" data-v="${id}">Etiqueta</button><button class="perigo" data-a="esDelItem" data-v="${id}">Excluir</button></div></div>`:""}
+  </div>`;
 }
-
 function esItensHtml(adm){
   const itens=esItens();
-  const lista=itens.length?esPorCat(itens).map(([cat,l])=>`<h3 style="margin:14px 0 6px">${esc(cat)}</h3>`+l.map(([id,it])=>esCardItem(id,it,adm)).join("")).join(""):`<p class="vazio">Nenhum item cadastrado.</p>`;
-  if(!adm) return lista;
+  const visiveis=itens.filter(([,it])=>esPassa(it));
+  const lista=itens.length?(visiveis.length?esPorCat(visiveis).map(([cat,l])=>`<div class="es-cat">${esc(cat)}</div>`+l.map(([id,it])=>esCardItem(id,it,adm)).join("")).join(""):`<div class="es-empty">Nenhum item com esse filtro.</div>`):`<div class="es-empty">Nenhum item cadastrado.</div>`;
+  if(!adm) return esBarra()+lista;
   const ed=esEdit&&S.es.itens[esEdit]?S.es.itens[esEdit]:{};
   const prev=esImgTmp||ed.img||"";
   const form=`<div class="card"><b>${esEdit?"Editar item":"Novo item"}</b>
-    <label>Tipo / categoria</label>
+    <label>Tipo</label>
     <input id="eiCat" list="esCatList" type="text" placeholder="Ex: LED, Painel, Cabos" value="${esc(ed.cat||"")}">
     <datalist id="esCatList">${esCats().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
     <label>Nome</label><input id="eiNome" type="text" placeholder="Ex: Painel LED P3 outdoor" value="${esc(ed.nome||"")}">
@@ -871,11 +915,10 @@ function esItensHtml(adm){
     <label>Observações</label><input id="eiObs" type="text" value="${esc(ed.obs||"")}">
     <label>Link de referência</label><input id="eiLink" type="text" value="${esc(ed.link||"")}">
     <label>Foto</label><input id="eiImg" type="file" accept="image/*">
-    <img id="eiPrev" src="${prev}" alt="" style="${prev?"":"display:none;"}width:120px;margin-top:8px;border-radius:12px">
+    <img id="eiPrev" src="${prev}" alt="" style="${prev?"":"display:none;"}width:120px;margin-top:8px;border-radius:14px">
     <div class="row" style="margin-top:10px;gap:8px"><button data-a="esSalvarItem">${esEdit?"Salvar alterações":"Adicionar ao estoque"}</button>${esEdit?`<button class="sec" data-a="esCancelarEdit">Cancelar</button>`:""}</div></div>`;
-  return form+lista;
+  return form+esBarra()+lista;
 }
-
 function esEtiquetaHtml(id){
   const it=S.es.itens[id];
   return `<div class="card" style="text-align:center"><b>Etiqueta</b>
@@ -883,57 +926,64 @@ function esEtiquetaHtml(id){
     <h3>${esc(it.nome)}</h3><p><b style="font-size:22px">${esc(it.codigo)}</b></p>
     <div class="row center" style="margin-top:10px"><button onclick="window.print()">Imprimir</button><button class="sec" data-a="esFecharEtiq">Fechar</button></div></div>`;
 }
-
 function esKitsHtml(adm){
   const kits=Object.entries(S.es.kits||{}).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
   const hoje=hojeISO();
-  let h=adm?`<div class="card"><b>Novo kit</b>
-    <input id="ekNome" type="text" placeholder="Nome do kit (ex: Kit Palco Pequeno)" style="margin-top:8px">
+  const ed=esEditKit&&S.es.kits[esEditKit]?S.es.kits[esEditKit]:null;
+  const txt=ed?Object.entries(ed.itens).map(([i,q])=>`${S.es.itens[i]?.nome||i}; ${q}`).join("\n"):"";
+  let h=adm?`<div class="card"><b>${ed?"Editar kit":"Novo kit"}</b>
+    <input id="ekNome" type="text" placeholder="Nome do kit (ex: Kit Palco Pequeno)" style="margin-top:8px" value="${esc(ed?.nome||"")}">
     <label>Itens (uma linha por item: nome; quantidade)</label>
-    <textarea id="ekItens" rows="5" placeholder="Painel LED P3; 4&#10;Tripé; 2"></textarea>
-    <input id="ekPreco" type="number" min="0" step="0.01" placeholder="Preço do kit (opcional)" style="margin-top:6px">
-    <div class="row" style="margin-top:10px"><button data-a="esSalvarKit">Salvar kit</button></div></div>`:"";
-  h+=kits.length?kits.map(([id,k])=>`<div class="card"><div class="tt"><b>${esc(k.nome)}</b>
-    <span class="qtd">montável hoje: ${esKitMontavel(id,hoje,hoje)}</span></div>
+    <textarea id="ekItens" rows="5" placeholder="Painel LED P3; 4">${esc(txt)}</textarea>
+    <input id="ekPreco" type="number" min="0" step="0.01" placeholder="Preço do kit (opcional)" style="margin-top:6px" value="${ed?.preco||""}">
+    <div class="row" style="margin-top:10px;gap:8px"><button data-a="esSalvarKit">${ed?"Salvar alterações":"Salvar kit"}</button>${ed?`<button class="sec" data-a="esCancelarKit">Cancelar</button>`:""}</div></div>`:"";
+  h+=kits.length?kits.map(([id,k])=>`<div class="es-item" style="border-left-color:#ec4899"><div class="tt"><b>${esc(k.nome)}</b>
+    <span style="font-weight:700;color:#22c55e">montável hoje: ${esKitMontavel(id,hoje,hoje)}</span></div>
     <small class="mut">${Object.entries(k.itens).map(([i,q])=>`${esc(S.es.itens[i]?.nome||"item removido")} × ${q}`).join(" · ")}${k.preco?` · R$ ${Number(k.preco).toFixed(2)}`:""}</small>
-    ${adm?`<div class="row" style="margin-top:8px"><button class="perigo" data-a="esDelKit" data-v="${id}">Excluir kit</button></div>`:""}</div>`).join(""):`<p class="vazio">Nenhum kit ainda.</p>`;
+    ${adm?`<div class="row" style="margin-top:8px;gap:6px"><button class="sec" data-a="esEditarKit" data-v="${id}">Editar</button><button class="perigo" data-a="esDelKit" data-v="${id}">Excluir kit</button></div>`:""}</div>`).join(""):`<div class="es-empty">Nenhum kit ainda.</div>`;
   return h;
 }
-
 function esLocHtml(adm){
   const hoje=hojeISO();
-  const locs=Object.entries(S.es.loc||{}).sort((a,b)=>(b[1].ini||"").localeCompare(a[1].ini||""));
-  const form=adm?`<div class="card"><b>Nova saída</b>
-    <label>Nome do evento / destino</label><input id="elCliente" type="text" placeholder="Ex: Nova 2027">
-    <label>Tipo de saída</label><select id="elDestino">${["Evento","Showroom","Manutenção","Outro"].map(d=>`<option>${d}</option>`).join("")}</select>
-    <div class="row"><div style="flex:1"><label>Saída</label><input id="elIni" type="date" value="${hoje}"></div><div style="flex:1"><label>Retorno previsto</label><input id="elFim" type="date" value="${hoje}"></div></div>
+  const ed=esEditLoc&&S.es.loc[esEditLoc]?S.es.loc[esEditLoc]:null;
+  const txt=ed?Object.entries(ed.itens||{}).map(([i,q])=>`${S.es.itens[i]?.nome||i}; ${q}`).join("\n"):"";
+  const form=adm?`<div class="card"><b>${ed?"Editar saída":"Nova saída"}</b>
+    <label>Nome do evento / destino</label><input id="elCliente" type="text" placeholder="Ex: Nova 2027" value="${esc(ed?.cliente||"")}">
+    <label>Tipo de saída</label><select id="elDestino">${["Evento","Showroom","Manutenção","Outro"].map(d=>`<option ${(ed?.destino||"Evento")===d?"selected":""}>${d}</option>`).join("")}</select>
+    <div class="row"><div style="flex:1"><label>Saída</label><input id="elIni" type="date" value="${ed?.ini||hoje}"></div><div style="flex:1"><label>Retorno previsto</label><input id="elFim" type="date" value="${ed?.fim||hoje}"></div></div>
     <label>Itens ou kits (uma linha cada: nome; quantidade)</label>
-    <textarea id="elItens" rows="5" placeholder="Painel LED P3; 10&#10;Kit Palco Pequeno; 1"></textarea>
-    <label>Observações</label><input id="elObs" type="text" placeholder="Ex: levar cabo extra">
-    <div class="row" style="margin-top:10px"><button data-a="esSalvarLoc">Dar saída</button></div>
+    <textarea id="elItens" rows="5" placeholder="Painel LED P3; 10&#10;Kit Palco Pequeno; 1">${esc(txt)}</textarea>
+    <label>Observações</label><input id="elObs" type="text" placeholder="Ex: levar cabo extra" value="${esc(ed?.obs||"")}">
+    <div class="row" style="margin-top:10px;gap:8px"><button data-a="esSalvarLoc">${ed?"Salvar alterações":"Dar saída"}</button>${ed?`<button class="sec" data-a="esCancelarLoc">Cancelar</button>`:""}</div>
     <p><small class="mut">Só registra se houver saldo livre em todo o período.</small></p></div>`:"";
+  const filtros=[["todas","Todas"],["andamento","Em andamento"],["atrasada","Atrasadas"],["devolvida","Devolvidas"]];
+  const barra=`<div class="es-filtros">${filtros.map(([k,n])=>`<button class="${esFiltroLoc===k?"on":"sec"}" data-a="esFiltroLoc" data-v="${k}">${n}</button>`).join("")}</div>`;
+  const situacao=l=>l.status==="devolvida"?"devolvida":(l.fim<hoje?"atrasada":"andamento");
+  const locs=Object.entries(S.es.loc||{}).filter(([,l])=>esFiltroLoc==="todas"||situacao(l)===esFiltroLoc).sort((a,b)=>(b[1].ini||"").localeCompare(a[1].ini||""));
   const lista=locs.length?locs.map(([id,l])=>{
-    const at=l.status!=="devolvida"&&l.fim<hoje;
-    const st=l.status==="devolvida"?"devolvida":at?"ATRASADA":"em andamento";
-    return `<div class="card"><div class="tt"><b>${esc(l.cliente)}</b><span class="qtd" style="color:${at?"#fca5a5":"inherit"}">${st}</span></div>
-      <small class="mut">${esc(l.destino||"Evento")} · ${esc(l.ini)} → ${esc(l.fim)}</small>
+    const sit=situacao(l), cor=ES_DEST[l.destino||"Evento"]||"#8b5cf6";
+    const corSit={andamento:"#22c55e",atrasada:"#ef4444",devolvida:"#64748b"}[sit];
+    return `<div class="es-item" style="border-left-color:${cor}">
+      <div class="tt"><b>${esc(l.cliente)}</b>${pill(sit==="andamento"?"em andamento":sit,corSit)}</div>
+      <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${pill(esc(l.destino||"Evento"),cor)}<small class="mut">${esc(l.ini)} → ${esc(l.fim)}</small></div>
       <p><small>${Object.entries(l.itens||{}).map(([i,q])=>`${esc(S.es.itens[i]?.nome||"item removido")} × ${q}`).join(" · ")}</small></p>
       ${l.obs?`<small class="mut">${esc(l.obs)}</small>`:""}
-      ${adm?`<div class="row" style="margin-top:8px">${l.status!=="devolvida"?`<button data-a="esDevolver" data-v="${id}">Registrar retorno</button>`:""}<button class="perigo" data-a="esDelLoc" data-v="${id}">Excluir</button></div>`:""}</div>`;
-  }).join(""):`<p class="vazio">Nenhuma saída registrada.</p>`;
-  return form+lista;
+      ${adm?`<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">${l.status!=="devolvida"?`<button data-a="esDevolver" data-v="${id}">Registrar retorno</button>`:""}<button class="sec" data-a="esEditarLoc" data-v="${id}">Editar</button><button class="perigo" data-a="esDelLoc" data-v="${id}">Excluir</button></div>`:""}</div>`;
+  }).join(""):`<div class="es-empty">Nenhuma saída nessa situação.</div>`;
+  return form+barra+lista;
 }
-
 function esDispHtml(){
   const ini=esIni||hojeISO(), fim=esFim||ini;
   const itens=esItens();
-  return `<div class="card"><b>Disponibilidade por período</b>
+  return `<div class="es-item" style="border-left-color:#06b6d4"><b>Disponibilidade por período</b>
     <div class="row" style="margin-top:8px"><input type="date" value="${ini}" data-esd="esIni" style="flex:1"><input type="date" value="${fim}" data-esd="esFim" style="flex:1"></div>
     <div style="margin-top:10px">${itens.length?itens.map(([id,it])=>{
-      const livre=esLivre(id,ini,fim);
-      return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${esc(it.nome)}</span>
-        <small class="mut">total ${Number(it.qtd)||0} · manut. ${Number(it.manut)||0}</small><span class="qtd" style="color:${livre>0?"#86efac":"#fca5a5"}">livre ${livre}</span></div>`;
-    }).join(""):`<small class="mut">Cadastre itens primeiro.</small>`}</div></div>`;
+      const livre=esLivre(id,ini,fim), tot=Number(it.qtd)||0;
+      const pct=tot?Math.max(0,Math.min(100,Math.round(livre/tot*100))):0;
+      return `<div style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row"><span style="flex:1">${esc(it.nome)}</span>
+        <small class="mut">total ${tot} · manut. ${Number(it.manut)||0}</small><span style="font-weight:700;color:${livre>0?"#22c55e":"#ef4444"};margin-left:8px">livre ${livre}</span></div>
+        <div class="es-bar2"><div style="width:${pct}%"></div></div></div>`;
+    }).join(""):`<div class="es-empty">Cadastre itens primeiro.</div>`}</div></div>`;
 }
 
 // ===== Racks, CVTs e MFs (mapa de hack) =====
@@ -1446,6 +1496,7 @@ document.addEventListener("click",async e=>{
       }
       case "hkModo": view.hkModo=v; render(); break;
       case "esAba": esAba=v; render(); break;
+      case "esFiltroLoc": esFiltroLoc=v; render(); break;
       case "esSalvarItem": {
         const nome=$("#eiNome").value.trim();
         if(!nome){ toast("Dê um nome ao item"); break; }
@@ -1462,9 +1513,18 @@ document.addEventListener("click",async e=>{
       }
       case "esEditar": esEdit=v; esImgTmp=null; esAba="itens"; render(); break;
       case "esCancelarEdit": esEdit=null; esImgTmp=null; render(); break;
-      case "esSalvarQtd": {
-        const tot=Math.max(0,parseInt($("#eqt_"+v).value,10)||0), man=Math.max(0,parseInt($("#eqm_"+v).value,10)||0);
-        await updateDoc(doc(db,"es_itens",v),{qtd:tot,manut:man}); toast("Quantidades atualizadas"); break;
+      case "esAjusta": {
+        const [id,campo,d]=v.split("|");
+        const it=S.es.itens[id]; if(!it) break;
+        const nv=Math.max(0,(Number(it[campo])||0)+Number(d));
+        if(campo==="manut" && nv>(Number(it.qtd)||0)){ toast("Manutenção não pode passar do total"); break; }
+        if(campo==="qtd" && nv<(Number(it.manut)||0)){ toast("Total não pode ficar abaixo da manutenção"); break; }
+        await updateDoc(doc(db,"es_itens",id),{[campo]:nv}); break;
+      }
+      case "esDuplicar": {
+        const it=S.es.itens[v]; if(!it) break;
+        await setDoc(doc(db,"es_itens",crypto.randomUUID()),{...it,nome:it.nome+" (cópia)",codigo:esCodigo()});
+        toast("Item duplicado"); break;
       }
       case "esDelItem": await confirmaAcao("esi:"+v, async()=>{ await deleteDoc(doc(db,"es_itens",v)); toast("Item excluído"); }); break;
       case "esEtiqueta": esEtiq=v; render(); break;
@@ -1475,9 +1535,13 @@ document.addEventListener("click",async e=>{
         const {itens,ign}=esLinhas($("#ekItens").value);
         if(!Object.keys(itens).length){ toast("Informe os itens do kit"); break; }
         if(ign.length){ toast("Não encontrei: "+ign.join(", ")); break; }
-        await setDoc(doc(db,"es_kits",crypto.randomUUID()),{nome,itens,preco:parseFloat($("#ekPreco").value)||0});
-        toast("Kit salvo"); break;
+        const dados={nome,itens,preco:parseFloat($("#ekPreco").value)||0};
+        if(esEditKit){ await updateDoc(doc(db,"es_kits",esEditKit),dados); esEditKit=null; toast("Kit atualizado"); }
+        else { await setDoc(doc(db,"es_kits",crypto.randomUUID()),dados); toast("Kit salvo"); }
+        break;
       }
+      case "esEditarKit": esEditKit=v; esAba="kits"; render(); break;
+      case "esCancelarKit": esEditKit=null; render(); break;
       case "esDelKit": await confirmaAcao("esk:"+v, async()=>{ await deleteDoc(doc(db,"es_kits",v)); toast("Kit excluído"); }); break;
       case "esSalvarLoc": {
         const cliente=$("#elCliente").value.trim(), ini=$("#elIni").value, fim=$("#elFim").value, destino=$("#elDestino").value;
@@ -1485,11 +1549,15 @@ document.addEventListener("click",async e=>{
         const {itens,ign}=esLinhas($("#elItens").value,true);
         if(ign.length){ toast("Não encontrei: "+ign.join(", ")); break; }
         if(!Object.keys(itens).length){ toast("Informe os itens da saída"); break; }
-        const falta=Object.entries(itens).filter(([id,q])=>q>esLivre(id,ini,fim)).map(([id,q])=>`${S.es.itens[id].nome} (livre ${esLivre(id,ini,fim)}, pedido ${q})`);
+        const falta=Object.entries(itens).filter(([id,q])=>q>esLivre(id,ini,fim,esEditLoc)).map(([id,q])=>`${S.es.itens[id].nome} (livre ${esLivre(id,ini,fim,esEditLoc)}, pedido ${q})`);
         if(falta.length){ toast("Sem saldo: "+falta.join("; ")); break; }
-        await setDoc(doc(db,"es_loc",crypto.randomUUID()),{cliente,destino,ini,fim,itens,obs:$("#elObs").value.trim(),status:"ativa",criadoEm:Date.now()});
-        toast("Saída registrada"); break;
+        const dados={cliente,destino,ini,fim,itens,obs:$("#elObs").value.trim()};
+        if(esEditLoc){ await setDoc(doc(db,"es_loc",esEditLoc),{...S.es.loc[esEditLoc],...dados}); esEditLoc=null; toast("Saída atualizada"); }
+        else { await setDoc(doc(db,"es_loc",crypto.randomUUID()),{...dados,status:"ativa",criadoEm:Date.now()}); toast("Saída registrada"); }
+        break;
       }
+      case "esEditarLoc": esEditLoc=v; esAba="loc"; render(); break;
+      case "esCancelarLoc": esEditLoc=null; render(); break;
       case "esDevolver": await updateDoc(doc(db,"es_loc",v),{status:"devolvida"}); toast("Retorno registrado"); break;
       case "esDelLoc": await confirmaAcao("esl:"+v, async()=>{ await deleteDoc(doc(db,"es_loc",v)); toast("Saída excluída"); }); break;
       case "hkAddHack": {
