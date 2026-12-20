@@ -299,11 +299,9 @@ function ouvir(){
     ouvirFilhos(); render();
   },erro);
   onSnapshot(collection(db,"mo"),s=>{S.mo={};s.forEach(d=>S.mo[d.id]=d.data());render();},erro);
-  onSnapshot(collection(db,"es_itens"),s=>{S.es.itens={};s.forEach(d=>S.es.itens[d.id]=d.data());render();},()=>{});
-  onSnapshot(collection(db,"es_kits"),s=>{S.es.kits={};s.forEach(d=>S.es.kits[d.id]=d.data());render();},()=>{});
-  onSnapshot(collection(db,"es_loc"),s=>{S.es.loc={};s.forEach(d=>S.es.loc[d.id]=d.data());render();},()=>{});
-  onSnapshot(collection(db,"es_cats"),s=>{S.es.cats={};s.forEach(d=>S.es.cats[d.id]=d.data());render();},()=>{});
-  onSnapshot(doc(db,"es_acesso","lista"),d=>{S.es.acesso=(d.data()?.emails)||[];render();},()=>{});
+  onSnapshot(collection(db,"es_itens"),s=>{S.es.itens={};s.forEach(d=>S.es.itens[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"es_kits"),s=>{S.es.kits={};s.forEach(d=>S.es.kits[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"es_loc"),s=>{S.es.loc={};s.forEach(d=>S.es.loc[d.id]=d.data());render();},erro);
 }
 
 document.addEventListener("change",e=>{
@@ -326,7 +324,6 @@ document.addEventListener("change",e=>{
 document.addEventListener("change",e=>{
   if(e.target.id==="esBusca"){ esBusca=e.target.value; render(); }
   if(e.target.id==="esFiltroCat"){ esFiltroCat=e.target.value; render(); }
-  if(e.target.id==="eiTam"){ const p=document.getElementById("eiPpc"); if(p && !p.value) p.value=esPpcPadrao(e.target.value); }
 });
 
 onAuthStateChanged(auth,u=>{
@@ -779,15 +776,10 @@ function iniciarGPS(){
 const ES_CAT_PADRAO=["LED","Painel","Sistema / Controladora","Cabos","Estrutura","Iluminação","Som","Energia","Ferramentas","Outros"];
 const ES_CORES=["#8b5cf6","#ec4899","#06b6d4","#f59e0b","#22c55e","#f97316","#3b82f6"];
 const ES_DEST={"Evento":"#8b5cf6","Showroom":"#06b6d4","Manutenção":"#f59e0b","Outro":"#94a3b8"};
-const ES_CASE={"50x1":6,"50x50":8};
-const esNormTam=t=>String(t||"").toLowerCase().replace(/\s/g,"").replace("×","x");
-const esPpcPadrao=t=>ES_CASE[esNormTam(t)]??"";
-function esPodeVer(){ const e=auth.currentUser?.email?.toLowerCase(); return isAdmin() || (!!e && (S.es.acesso||[]).includes(e)); }
 let esEdit=null, esEditKit=null, esEditLoc=null, esImgTmp=null, esBusca="", esFiltroCat="", esFiltroLoc="todas";
 const hojeISO=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 const esItens=()=>Object.entries(S.es.itens||{}).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
-const esCats=()=>[...new Set([...ES_CAT_PADRAO,...Object.values(S.es.cats||{}).map(c=>c.nome),...Object.values(S.es.itens||{}).map(i=>i.cat)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
-const esSlug=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-");
+const esCats=()=>[...new Set([...ES_CAT_PADRAO,...Object.values(S.es.itens||{}).map(i=>i.cat).filter(Boolean)])];
 const esCodigo=()=>{const n=Math.max(0,...Object.values(S.es.itens||{}).map(i=>parseInt(String(i.codigo||"").replace(/\D/g,""),10)||0));return "E"+String(n+1).padStart(3,"0");};
 const esCorCat=c=>ES_CORES[[...(c||"")].reduce((a,ch)=>a+ch.charCodeAt(0),0)%ES_CORES.length];
 const pill=(t,c)=>`<span class="es-pill" style="background:${c}22;color:${c};border:1px solid ${c}55">${t}</span>`;
@@ -863,7 +855,6 @@ function esPassa(it){
   return [it.nome,it.modelo,it.codigo,it.cat,it.obs].some(x=>String(x||"").toLowerCase().includes(q));
 }
 function telaEstoque(){
-  if(!esPodeVer()) return `<section class="es-wrap"><div class="es-head"><span style="font-size:28px">🔒</span><div><h2 class="secao" style="margin:0">Estoque</h2><small class="mut">acesso restrito à equipe autorizada</small></div></div><div class="es-empty">Fale com o administrador para liberar seu acesso ao estoque.</div></section>`;
   const t=esTotais();
   const abas=[["galpao","Galpão agora"],["itens","Cadastro"],["kits","Kits"],["loc","Saídas"],["disp","Disponibilidade"]];
   const kpi=(n,l,c)=>`<div class="es-kpi" style="border-top:3px solid ${c}"><small>${l}</small><b style="color:${c}">${n}</b></div>`;
@@ -889,15 +880,13 @@ function esGalpaoHtml(){
 function esCardItem(id,it,adm){
   const r=esResumo(id), cor=esCorCat(it.cat);
   const pct=r.tot?Math.round(r.gal/r.tot*100):0;
-  const ppc=Number(it.ppc)||0;
-  const casesTxt=ppc?`${Math.floor(r.tot/ppc)} case(s) cheio(s)${r.tot%ppc?` + ${r.tot%ppc} avulsa(s)`:""} · ${ppc} por case`:"";
   const thumb=it.img?`<img src="${it.img}" alt="" class="es-thumb">`:`<div class="es-thumb es-thumb-vazio" style="--c:${cor}">📦</div>`;
-  const specs=[it.modelo,it.tam?`${it.tam} cm`:"",it.pixel?`pixel ${it.pixel}`:"",it.placas?`${it.placas} placa(s)`:"",it.modulos?`${it.modulos} módulo(s)`:""].filter(Boolean).join(" · ");
+  const specs=[it.modelo,it.placas?`${it.placas} placa(s)`:"",it.modulos?`${it.modulos} módulo(s)`:""].filter(Boolean).join(" · ");
   const stepper=(campo,valor,rotulo)=>`<div class="es-stepper"><small class="mut">${rotulo}</small><button class="sec" data-a="esAjusta" data-v="${id}|${campo}|-1">−</button><b>${valor}</b><button class="sec" data-a="esAjusta" data-v="${id}|${campo}|1">+</button></div>`;
   return `<div class="es-item" style="border-left-color:${cor}">
     <div class="row" style="align-items:flex-start;gap:12px">${thumb}<div style="flex:1;min-width:0">
       <div class="tt"><b>${esc(it.nome)}</b><span style="font-weight:700;color:${r.gal>0?"#22c55e":"#ef4444"}">${r.gal} no galpão</span></div>
-      <small class="mut">${esc(it.codigo||"")} · ${esc(it.cat||"")}${specs?" · "+esc(specs):""}</small>${casesTxt?`<br><small class="mut">${casesTxt}</small>`:""}
+      <small class="mut">${esc(it.codigo||"")} · ${esc(it.cat||"")}${specs?" · "+esc(specs):""}</small>
       <div class="es-bar2"><div style="width:${pct}%"></div></div>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${pill("Evento "+r.ev,ES_DEST["Evento"])}${pill("Showroom "+r.sh,ES_DEST["Showroom"])}${pill("Manutenção "+r.man,ES_DEST["Manutenção"])}${r.outros>0?pill("Outros "+r.outros,ES_DEST["Outro"]):""}${r.at?pill("Atrasado "+r.at,"#ef4444"):""}</div>
     </div></div>
@@ -917,12 +906,8 @@ function esItensHtml(adm){
     <label>Tipo</label>
     <input id="eiCat" list="esCatList" type="text" placeholder="Ex: LED, Painel, Cabos" value="${esc(ed.cat||"")}">
     <datalist id="esCatList">${esCats().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
-    <div class="es-filtros">${esCats().map(c=>`<button class="sec" type="button" data-a="esPickCat" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>
     <label>Nome</label><input id="eiNome" type="text" placeholder="Ex: Painel LED P3 outdoor" value="${esc(ed.nome||"")}">
     <label>Modelo / variação</label><input id="eiModelo" type="text" placeholder="Ex: P3, 500x500" value="${esc(ed.modelo||"")}">
-    <div class="row"><div style="flex:1"><label>Tamanho (cm)</label><input id="eiTam" type="text" placeholder="Ex: 50x50" value="${esc(ed.tam||"")}"></div>
-    <div style="flex:1"><label>Pixel</label><input id="eiPixel" type="text" placeholder="Ex: P3" value="${esc(ed.pixel||"")}"></div></div>
-    <label>Placas por case</label><input id="eiPpc" type="number" min="0" value="${ed.ppc??esPpcPadrao(ed.tam)}">
     <div class="row"><div style="flex:1"><label>Placas</label><input id="eiPlacas" type="number" min="0" value="${ed.placas||""}"></div>
     <div style="flex:1"><label>Módulos</label><input id="eiModulos" type="number" min="0" value="${ed.modulos||""}"></div></div>
     <div class="row"><div style="flex:1"><label>Quantidade total</label><input id="eiQtd" type="number" min="0" value="${ed.qtd??""}"></div>
@@ -932,12 +917,7 @@ function esItensHtml(adm){
     <label>Foto</label><input id="eiImg" type="file" accept="image/*">
     <img id="eiPrev" src="${prev}" alt="" style="${prev?"":"display:none;"}width:120px;margin-top:8px;border-radius:14px">
     <div class="row" style="margin-top:10px;gap:8px"><button data-a="esSalvarItem">${esEdit?"Salvar alterações":"Adicionar ao estoque"}</button>${esEdit?`<button class="sec" data-a="esCancelarEdit">Cancelar</button>`:""}</div></div>`;
-  return esAcessoHtml()+form+esBarra()+lista;
-}
-function esAcessoHtml(){
-  return `<div class="card"><b>Quem pode ver o estoque</b><small class="mut" style="display:block">Um e-mail por linha. Você (admin) sempre tem acesso.</small>
-  <textarea id="esAcessoTxt" rows="3" style="margin-top:8px">${esc((S.es.acesso||[]).join("\n"))}</textarea>
-  <div class="row" style="margin-top:8px"><button data-a="esSalvarAcesso">Salvar acesso</button></div></div>`;
+  return form+esBarra()+lista;
 }
 function esEtiquetaHtml(id){
   const it=S.es.itens[id];
@@ -1516,11 +1496,6 @@ document.addEventListener("click",async e=>{
       }
       case "hkModo": view.hkModo=v; render(); break;
       case "esAba": esAba=v; render(); break;
-      case "esPickCat": $("#eiCat").value=v; break;
-      case "esSalvarAcesso": {
-        const emails=$("#esAcessoTxt").value.split(/[\n,;]+/).map(s=>s.trim().toLowerCase()).filter(Boolean);
-        await setDoc(doc(db,"es_acesso","lista"),{emails}); toast("Acesso salvo"); break;
-      }
       case "esFiltroLoc": esFiltroLoc=v; render(); break;
       case "esSalvarItem": {
         const nome=$("#eiNome").value.trim();
@@ -1530,11 +1505,9 @@ document.addEventListener("click",async e=>{
           nome, cat:$("#eiCat").value.trim()||"Outros", modelo:$("#eiModelo").value.trim(),
           placas:parseInt($("#eiPlacas").value,10)||0, modulos:parseInt($("#eiModulos").value,10)||0,
           qtd:Math.max(0,parseInt($("#eiQtd").value,10)||0), manut:Math.max(0,parseInt($("#eiManut").value,10)||0),
-          tam:$("#eiTam").value.trim(), pixel:$("#eiPixel").value.trim(), ppc:parseInt($("#eiPpc").value,10)||0,
           obs:$("#eiObs").value.trim(), link:$("#eiLink").value.trim(),
           img:esImgTmp||(antes&&antes.img)||"", codigo:antes?antes.codigo:esCodigo()
         };
-        if(!esCats().includes(obj.cat)) await setDoc(doc(db,"es_cats",esSlug(obj.cat)),{nome:obj.cat});
         await setDoc(doc(db,"es_itens",esEdit||crypto.randomUUID()),obj);
         esEdit=null; esImgTmp=null; toast("Item salvo"); break;
       }
