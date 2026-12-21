@@ -299,9 +299,11 @@ function ouvir(){
     ouvirFilhos(); render();
   },erro);
   onSnapshot(collection(db,"mo"),s=>{S.mo={};s.forEach(d=>S.mo[d.id]=d.data());render();},erro);
-  onSnapshot(collection(db,"es_itens"),s=>{S.es.itens={};s.forEach(d=>S.es.itens[d.id]=d.data());render();},erro);
-  onSnapshot(collection(db,"es_kits"),s=>{S.es.kits={};s.forEach(d=>S.es.kits[d.id]=d.data());render();},erro);
-  onSnapshot(collection(db,"es_loc"),s=>{S.es.loc={};s.forEach(d=>S.es.loc[d.id]=d.data());render();},erro);
+  onSnapshot(collection(db,"es_itens"),s=>{S.es.itens={};s.forEach(d=>S.es.itens[d.id]=d.data());render();},()=>{});
+  onSnapshot(collection(db,"es_kits"),s=>{S.es.kits={};s.forEach(d=>S.es.kits[d.id]=d.data());render();},()=>{});
+  onSnapshot(collection(db,"es_loc"),s=>{S.es.loc={};s.forEach(d=>S.es.loc[d.id]=d.data());render();},()=>{});
+  onSnapshot(collection(db,"es_cats"),s=>{S.es.cats={};s.forEach(d=>S.es.cats[d.id]=d.data());render();},()=>{});
+  onSnapshot(doc(db,"es_acesso","lista"),d=>{S.es.acesso=(d.data()?.emails)||[];render();},()=>{});
 }
 
 document.addEventListener("change",e=>{
@@ -324,7 +326,10 @@ document.addEventListener("change",e=>{
 document.addEventListener("change",e=>{
   if(e.target.id==="esBusca"){ esBusca=e.target.value; render(); }
   if(e.target.id==="esFiltroCat"){ esFiltroCat=e.target.value; render(); }
+  if(e.target.id==="eiTam"){ const p=document.getElementById("eiPpc"); if(p && !p.value) p.value=esPpcPadrao(e.target.value); }
 });
+
+document.addEventListener("input",e=>{ if(["eiTam","eiPixel","eiPpc","eiQtd","eiRes"].includes(e.target.id)) esAtualizaCalc(); });
 
 onAuthStateChanged(auth,u=>{
   user=u;
@@ -776,10 +781,768 @@ function iniciarGPS(){
 const ES_CAT_PADRAO=["LED","Painel","Sistema / Controladora","Cabos","Estrutura","Iluminação","Som","Energia","Ferramentas","Outros"];
 const ES_CORES=["#8b5cf6","#ec4899","#06b6d4","#f59e0b","#22c55e","#f97316","#3b82f6"];
 const ES_DEST={"Evento":"#8b5cf6","Showroom":"#06b6d4","Manutenção":"#f59e0b","Outro":"#94a3b8"};
+const ES_ACERVO=[
+ {
+  "nome": "Painel P2.9 Reto 50x50",
+  "cat": "LED",
+  "modelo": "Indoor · Reto",
+  "tam": "50x50",
+  "pixel": "2.9",
+  "res": "168x168",
+  "qtd": 80,
+  "ppc": 8,
+  "obs": "200 W pico · 7,3 kg · 800 nits",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Painel P2.9 Flex 50x50",
+  "cat": "LED",
+  "modelo": "Indoor · Flex",
+  "tam": "50x50",
+  "pixel": "2.9",
+  "res": "168x168",
+  "qtd": 80,
+  "ppc": 8,
+  "obs": "Módulo flex, forma cilindros e curvas",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Painel P2.9 Quina 50x50",
+  "cat": "LED",
+  "modelo": "Indoor · Quina",
+  "tam": "50x50",
+  "pixel": "2.9",
+  "res": "168x168",
+  "qtd": 40,
+  "ppc": 8,
+  "obs": "Fechamento de canto reto 90°",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Painel P3.9 Reto 50x50",
+  "cat": "LED",
+  "modelo": "Outdoor · Reto",
+  "tam": "50x50",
+  "pixel": "3.9",
+  "res": "128x128",
+  "qtd": 80,
+  "ppc": 8,
+  "obs": "IP65 · 4.500 nits · 350 W",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Painel P3.9 Quina 50x50",
+  "cat": "LED",
+  "modelo": "Outdoor · Quina",
+  "tam": "50x50",
+  "pixel": "3.9",
+  "res": "128x128",
+  "qtd": 80,
+  "ppc": 8,
+  "obs": "IP65 · costura visual em 3D",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Painel P3.9 Reto 50x100",
+  "cat": "LED",
+  "modelo": "Outdoor · 50x1",
+  "tam": "50x100",
+  "pixel": "3.9",
+  "res": "128x256",
+  "qtd": 180,
+  "ppc": 6,
+  "obs": "IP65 · 13,2 kg · 6 placas por case",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Lata de LED 350ml",
+  "cat": "Soluções especiais",
+  "modelo": "Lata · P1.8",
+  "tam": "60x130",
+  "pixel": "1.8",
+  "res": "1152x601",
+  "qtd": 3,
+  "ppc": 0,
+  "obs": "120 kg/un. · NovaStar TB40 · 500 nits",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Totem de LED P1.86",
+  "cat": "Soluções especiais",
+  "modelo": "Totem · P1.86",
+  "tam": "64x192",
+  "pixel": "1.86",
+  "res": "344x1032",
+  "qtd": 4,
+  "ppc": 0,
+  "obs": "45 kg/un. · NovaStar TB40 · 500 nits",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Tela voadora SkyLED",
+  "cat": "Soluções especiais",
+  "modelo": "P30 · 4,8x15 m",
+  "tam": "480x1500",
+  "pixel": "30",
+  "res": "160x500",
+  "qtd": 1,
+  "ppc": 0,
+  "obs": "38 kg · bumper dedicado · varredura estática",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "NovaStar VX2000 Pro",
+  "cat": "Processamento",
+  "modelo": "Engine",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "7 kg · 13.000.000 px · até 115 m² P2.9",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "NovaStar H9 Splicer",
+  "cat": "Processamento",
+  "modelo": "Engine",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 1,
+  "ppc": 0,
+  "obs": "25 kg · 40.000.000 px · até 354 m² P2.9",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "NovaStar CVT4K-M",
+  "cat": "Processamento",
+  "modelo": "Conversor de fibra",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 5,
+  "ppc": 0,
+  "obs": "4,6 kg · 16 Ethernet · 300 m",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Main Power 12 canais",
+  "cat": "Energia",
+  "modelo": "Main Power",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Main Power 20 canais",
+  "cat": "Energia",
+  "modelo": "Main Power",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Main Power 24 canais",
+  "cat": "Energia",
+  "modelo": "Main Power",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Main Power 48 canais",
+  "cat": "Energia",
+  "modelo": "Main Power",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Réguas",
+  "cat": "Energia",
+  "modelo": "Régua",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 4,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "PowerCOM Laranja grande",
+  "cat": "Energia",
+  "modelo": "PowerCOM",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 5,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "PowerCOM Laranja pequeno",
+  "cat": "Energia",
+  "modelo": "PowerCOM",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "PowerCOM Azul pequeno",
+  "cat": "Energia",
+  "modelo": "PowerCOM",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 6,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Jumper AC azul 0,5m",
+  "cat": "Energia",
+  "modelo": "Jumper AC",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 200,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Jumper AC laranja 0,5m",
+  "cat": "Energia",
+  "modelo": "Jumper AC",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 232,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Jumper AC laranja 1,5m",
+  "cat": "Energia",
+  "modelo": "Jumper AC",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 198,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Cabo AC geral azul",
+  "cat": "Energia",
+  "modelo": "Cabo de força",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 19,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Cabo AC geral laranja",
+  "cat": "Energia",
+  "modelo": "Cabo de força",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 32,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Extensão PP 20A 5m",
+  "cat": "Energia",
+  "modelo": "Extensão",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 16,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Extensão PP 20A 10m",
+  "cat": "Energia",
+  "modelo": "Extensão",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 16,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Extensão PP 20A 20m",
+  "cat": "Energia",
+  "modelo": "Extensão",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 16,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Jumper de sinal 0,5m",
+  "cat": "Sinal e rede",
+  "modelo": "Jumper de sinal",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 423,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Jumper de sinal 1,5m",
+  "cat": "Sinal e rede",
+  "modelo": "Jumper de sinal",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 178,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Jumper médio",
+  "cat": "Sinal e rede",
+  "modelo": "Jumper de sinal",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 25,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Cabo de sinal geral",
+  "cat": "Sinal e rede",
+  "modelo": "Cabo de sinal",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 63,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Cabo geral da régua",
+  "cat": "Sinal e rede",
+  "modelo": "Cabo de sinal",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 5,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Cabo de rede 15m",
+  "cat": "Sinal e rede",
+  "modelo": "Rede",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 37,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Multivia 25m 6 vias",
+  "cat": "Sinal e rede",
+  "modelo": "Fibra / multivia",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 10,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Fibra óptica blindada 200m",
+  "cat": "Sinal e rede",
+  "modelo": "Fibra óptica",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 9,
+  "ppc": 0,
+  "obs": "Rolos de 200 m (1.800 m no total)",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Bumper 0,50m",
+  "cat": "Estrutura",
+  "modelo": "Bumper",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 17,
+  "ppc": 0,
+  "obs": "Até 20 placas em coluna (P2.9 / P3.9 50x50)",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Bumper 1,00m",
+  "cat": "Estrutura",
+  "modelo": "Bumper",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 22,
+  "ppc": 0,
+  "obs": "Até 10 placas em coluna (P3.9 50x1)",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Bumper flexível",
+  "cat": "Estrutura",
+  "modelo": "Bumper",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 10,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Bumper dedicado SkyLED",
+  "cat": "Estrutura",
+  "modelo": "Bumper",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 1,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Ângulo de placas",
+  "cat": "Estrutura",
+  "modelo": "Fixação",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 13,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Trava curva de placa",
+  "cat": "Estrutura",
+  "modelo": "Fixação",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 184,
+  "ppc": 0,
+  "obs": "85 + 90 + 9",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Travas da placa",
+  "cat": "Estrutura",
+  "modelo": "Fixação",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 95,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Arara de chão 1,5m",
+  "cat": "Estrutura",
+  "modelo": "Arara",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 30,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Arara de chão 2m",
+  "cat": "Estrutura",
+  "modelo": "Arara",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 31,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Parafuso para travas",
+  "cat": "Estrutura",
+  "modelo": "Parafuso",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2300,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Parafuso para araras 3/4\"",
+  "cat": "Estrutura",
+  "modelo": "Parafuso",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 80,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Parafuso para contrapeso",
+  "cat": "Estrutura",
+  "modelo": "Parafuso",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 130,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Contrapeso maciço 25kg",
+  "cat": "Estrutura",
+  "modelo": "Contrapeso",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 50,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "L de apoio para LED",
+  "cat": "Estrutura",
+  "modelo": "Apoio",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 16,
+  "ppc": 0,
+  "obs": "",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "TV 65\" Touch",
+  "cat": "Telas e suportes",
+  "modelo": "4K UHD · Touch",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 1,
+  "ppc": 0,
+  "obs": "200 W · 35 kg · apresentações",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "TV 55\"",
+  "cat": "Telas e suportes",
+  "modelo": "4K UHD · Alto brilho",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "150 W · 18 kg · retorno de palco",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Monitor 27\"",
+  "cat": "Telas e suportes",
+  "modelo": "Full HD · Ultrafino",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "35 W · 5 kg · monitor de servidor",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Suporte de chão padrão",
+  "cat": "Telas e suportes",
+  "modelo": "Suporte",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "Pedestais modulares",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Suporte de chão pesado",
+  "cat": "Telas e suportes",
+  "modelo": "Suporte",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 1,
+  "ppc": 0,
+  "obs": "Estrutura reforçada para TV 65\"",
+  "placas": 0,
+  "modulos": 0
+ },
+ {
+  "nome": "Sistema de sinalização",
+  "cat": "Telas e suportes",
+  "modelo": "Sinalização",
+  "tam": "",
+  "pixel": "",
+  "res": "",
+  "qtd": 2,
+  "ppc": 0,
+  "obs": "Controle de apresentação",
+  "placas": 0,
+  "modulos": 0
+ }
+];
+const ES_CASE={"50x1":6,"50x50":8};
+const esNormTam=t=>String(t||"").toLowerCase().replace(/\s/g,"").replace("×","x");
+const esPpcPadrao=t=>ES_CASE[esNormTam(t)]??"";
+function esCalcPainel(tam,pixel,res){
+  const m=String(tam||"").replace(",",".").match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)/i);
+  const m2=m?(+m[1])*(+m[2])/10000:0;
+  const r=String(res||"").match(/(\d+)\s*[x×]\s*(\d+)/i);
+  const resW=r?+r[1]:0, resH=r?+r[2]:0;
+  const p=parseFloat(String(pixel||"").replace(",",".").replace(/[^\d.]/g,""));
+  const px=resW?`${resW} x ${resH}`:(m&&p?`${Math.round((+m[1])*10/p)} x ${Math.round((+m[2])*10/p)}`:"");
+  return {m2,px,resW,resH};
+}
+function esAtualizaCalc(){
+  const el=document.getElementById("eiCalc"); if(!el) return;
+  const tam=document.getElementById("eiTam")?.value, pixel=document.getElementById("eiPixel")?.value;
+  const c=esCalcPainel(tam,pixel,document.getElementById("eiRes")?.value);
+  const ppc=Number(document.getElementById("eiPpc")?.value)||Number(esPpcPadrao(tam))||0;
+  const qtd=Number(document.getElementById("eiQtd")?.value)||0;
+  if(!c.m2 && !c.resW){ el.textContent="Informe o tamanho (ex: 50x50) ou a resolução para calcular."; return; }
+  const partes=[`${c.m2.toFixed(3)} m² por placa`];
+  if(qtd) partes.push(`${(c.m2*qtd).toFixed(2)} m² no total`);
+  if(c.px) partes.push(`${c.px} px por placa`);
+  if(c.resW && qtd) partes.push(`${(c.resW*c.resH*qtd).toLocaleString("pt-BR")} px no total (L × A × N)`);
+  if(ppc) partes.push(`${ppc} placas por case${qtd?` → ${Math.floor(qtd/ppc)} case(s)${qtd%ppc?` + ${qtd%ppc} avulsa(s)`:""}`:""}`);
+  el.textContent=partes.join(" · ");
+}
+function esPodeVer(){ const e=auth.currentUser?.email?.toLowerCase(); return isAdmin() || (!!e && (S.es.acesso||[]).includes(e)); }
 let esEdit=null, esEditKit=null, esEditLoc=null, esImgTmp=null, esBusca="", esFiltroCat="", esFiltroLoc="todas";
 const hojeISO=()=>new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
 const esItens=()=>Object.entries(S.es.itens||{}).sort((a,b)=>(a[1].nome||"").localeCompare(b[1].nome||""));
-const esCats=()=>[...new Set([...ES_CAT_PADRAO,...Object.values(S.es.itens||{}).map(i=>i.cat).filter(Boolean)])];
+const esCats=()=>[...new Set([...ES_CAT_PADRAO,...Object.values(S.es.cats||{}).map(c=>c.nome),...Object.values(S.es.itens||{}).map(i=>i.cat)].filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+const esSlug=t=>t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-");
 const esCodigo=()=>{const n=Math.max(0,...Object.values(S.es.itens||{}).map(i=>parseInt(String(i.codigo||"").replace(/\D/g,""),10)||0));return "E"+String(n+1).padStart(3,"0");};
 const esCorCat=c=>ES_CORES[[...(c||"")].reduce((a,ch)=>a+ch.charCodeAt(0),0)%ES_CORES.length];
 const pill=(t,c)=>`<span class="es-pill" style="background:${c}22;color:${c};border:1px solid ${c}55">${t}</span>`;
@@ -855,6 +1618,7 @@ function esPassa(it){
   return [it.nome,it.modelo,it.codigo,it.cat,it.obs].some(x=>String(x||"").toLowerCase().includes(q));
 }
 function telaEstoque(){
+  if(!esPodeVer()) return `<section class="es-wrap"><div class="es-head"><span style="font-size:28px">🔒</span><div><h2 class="secao" style="margin:0">Estoque</h2><small class="mut">acesso restrito à equipe autorizada</small></div></div><div class="es-empty">Fale com o administrador para liberar seu acesso ao estoque.</div></section>`;
   const t=esTotais();
   const abas=[["galpao","Galpão agora"],["itens","Cadastro"],["kits","Kits"],["loc","Saídas"],["disp","Disponibilidade"]];
   const kpi=(n,l,c)=>`<div class="es-kpi" style="border-top:3px solid ${c}"><small>${l}</small><b style="color:${c}">${n}</b></div>`;
@@ -880,13 +1644,16 @@ function esGalpaoHtml(){
 function esCardItem(id,it,adm){
   const r=esResumo(id), cor=esCorCat(it.cat);
   const pct=r.tot?Math.round(r.gal/r.tot*100):0;
+  const ppc=Number(it.ppc)||Number(esPpcPadrao(it.tam))||0;
+  const cal=esCalcPainel(it.tam,it.pixel,it.res);
+  const casesTxt=[ppc?`${Math.floor(r.tot/ppc)} case(s) cheio(s)${r.tot%ppc?` + ${r.tot%ppc} avulsa(s)`:""} · ${ppc} por case`:"",cal.m2?`${(cal.m2*r.tot).toFixed(2)} m² no total`:"",cal.px?`${cal.px} px por placa`:"",cal.resW?`${(cal.resW*cal.resH*r.tot).toLocaleString("pt-BR")} px no total`:""].filter(Boolean).join(" · ");
   const thumb=it.img?`<img src="${it.img}" alt="" class="es-thumb">`:`<div class="es-thumb es-thumb-vazio" style="--c:${cor}">📦</div>`;
-  const specs=[it.modelo,it.placas?`${it.placas} placa(s)`:"",it.modulos?`${it.modulos} módulo(s)`:""].filter(Boolean).join(" · ");
+  const specs=[it.modelo,it.tam?`${it.tam} cm`:"",it.pixel?`pixel ${it.pixel}`:"",it.placas?`${it.placas} placa(s)`:"",it.modulos?`${it.modulos} módulo(s)`:""].filter(Boolean).join(" · ");
   const stepper=(campo,valor,rotulo)=>`<div class="es-stepper"><small class="mut">${rotulo}</small><button class="sec" data-a="esAjusta" data-v="${id}|${campo}|-1">−</button><b>${valor}</b><button class="sec" data-a="esAjusta" data-v="${id}|${campo}|1">+</button></div>`;
   return `<div class="es-item" style="border-left-color:${cor}">
     <div class="row" style="align-items:flex-start;gap:12px">${thumb}<div style="flex:1;min-width:0">
       <div class="tt"><b>${esc(it.nome)}</b><span style="font-weight:700;color:${r.gal>0?"#22c55e":"#ef4444"}">${r.gal} no galpão</span></div>
-      <small class="mut">${esc(it.codigo||"")} · ${esc(it.cat||"")}${specs?" · "+esc(specs):""}</small>
+      <small class="mut">${esc(it.codigo||"")} · ${esc(it.cat||"")}${specs?" · "+esc(specs):""}</small>${casesTxt?`<br><small class="mut">${casesTxt}</small>`:""}
       <div class="es-bar2"><div style="width:${pct}%"></div></div>
       <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${pill("Evento "+r.ev,ES_DEST["Evento"])}${pill("Showroom "+r.sh,ES_DEST["Showroom"])}${pill("Manutenção "+r.man,ES_DEST["Manutenção"])}${r.outros>0?pill("Outros "+r.outros,ES_DEST["Outro"]):""}${r.at?pill("Atrasado "+r.at,"#ef4444"):""}</div>
     </div></div>
@@ -906,8 +1673,14 @@ function esItensHtml(adm){
     <label>Tipo</label>
     <input id="eiCat" list="esCatList" type="text" placeholder="Ex: LED, Painel, Cabos" value="${esc(ed.cat||"")}">
     <datalist id="esCatList">${esCats().map(c=>`<option value="${esc(c)}">`).join("")}</datalist>
+    <div class="es-filtros">${esCats().map(c=>`<button class="sec" type="button" data-a="esPickCat" data-v="${esc(c)}">${esc(c)}</button>`).join("")}</div>
     <label>Nome</label><input id="eiNome" type="text" placeholder="Ex: Painel LED P3 outdoor" value="${esc(ed.nome||"")}">
     <label>Modelo / variação</label><input id="eiModelo" type="text" placeholder="Ex: P3, 500x500" value="${esc(ed.modelo||"")}">
+    <div class="row"><div style="flex:1"><label>Tamanho (cm)</label><input id="eiTam" type="text" placeholder="Ex: 50x50" value="${esc(ed.tam||"")}"></div>
+    <div style="flex:1"><label>Pixel</label><input id="eiPixel" type="text" placeholder="Ex: P3" value="${esc(ed.pixel||"")}"></div></div>
+    <label>Resolução da placa (px, ex: 192x192)</label><input id="eiRes" type="text" value="${esc(ed.res||"")}">
+    <label>Placas por case</label><input id="eiPpc" type="number" min="0" value="${ed.ppc??esPpcPadrao(ed.tam)}">
+    <div id="eiCalc" class="mut" style="margin-top:6px"></div>
     <div class="row"><div style="flex:1"><label>Placas</label><input id="eiPlacas" type="number" min="0" value="${ed.placas||""}"></div>
     <div style="flex:1"><label>Módulos</label><input id="eiModulos" type="number" min="0" value="${ed.modulos||""}"></div></div>
     <div class="row"><div style="flex:1"><label>Quantidade total</label><input id="eiQtd" type="number" min="0" value="${ed.qtd??""}"></div>
@@ -917,7 +1690,13 @@ function esItensHtml(adm){
     <label>Foto</label><input id="eiImg" type="file" accept="image/*">
     <img id="eiPrev" src="${prev}" alt="" style="${prev?"":"display:none;"}width:120px;margin-top:8px;border-radius:14px">
     <div class="row" style="margin-top:10px;gap:8px"><button data-a="esSalvarItem">${esEdit?"Salvar alterações":"Adicionar ao estoque"}</button>${esEdit?`<button class="sec" data-a="esCancelarEdit">Cancelar</button>`:""}</div></div>`;
-  return form+esBarra()+lista;
+  return esAcessoHtml()+form+esBarra()+lista;
+}
+function esAcessoHtml(){
+  return `<div class="card"><b>Quem pode ver o estoque</b><small class="mut" style="display:block">Um e-mail por linha. Você (admin) sempre tem acesso.</small>
+  <textarea id="esAcessoTxt" rows="3" style="margin-top:8px">${esc((S.es.acesso||[]).join("\n"))}</textarea>
+  <div class="row" style="margin-top:8px"><button data-a="esSalvarAcesso">Salvar acesso</button></div>
+  <div class="row" style="margin-top:12px"><button class="sec" data-a="esImportarAcervo">Importar acervo MOOV (pula o que já existe)</button></div></div>`;
 }
 function esEtiquetaHtml(id){
   const it=S.es.itens[id];
@@ -1496,6 +2275,24 @@ document.addEventListener("click",async e=>{
       }
       case "hkModo": view.hkModo=v; render(); break;
       case "esAba": esAba=v; render(); break;
+      case "esPickCat": $("#eiCat").value=v; break;
+      case "esImportarAcervo": {
+        if(!isAdmin()) break;
+        const nomes=new Set(Object.values(S.es.itens||{}).map(i=>i.nome));
+        let n=Math.max(0,...Object.values(S.es.itens||{}).map(i=>parseInt(String(i.codigo||"").replace(/\D/g,""),10)||0));
+        let add=0;
+        for(const it of ES_ACERVO){
+          if(nomes.has(it.nome)) continue;
+          n++; add++;
+          await setDoc(doc(db,"es_itens",crypto.randomUUID()),{...it,manut:0,img:"",link:"",codigo:"E"+String(n).padStart(3,"0")});
+        }
+        for(const c of [...new Set(ES_ACERVO.map(i=>i.cat))]){ if(!esCats().includes(c)) await setDoc(doc(db,"es_cats",esSlug(c)),{nome:c}); }
+        toast(add?`${add} itens importados`:"Acervo já estava importado"); break;
+      }
+      case "esSalvarAcesso": {
+        const emails=$("#esAcessoTxt").value.split(/[\n,;]+/).map(s=>s.trim().toLowerCase()).filter(Boolean);
+        await setDoc(doc(db,"es_acesso","lista"),{emails}); toast("Acesso salvo"); break;
+      }
       case "esFiltroLoc": esFiltroLoc=v; render(); break;
       case "esSalvarItem": {
         const nome=$("#eiNome").value.trim();
@@ -1505,9 +2302,11 @@ document.addEventListener("click",async e=>{
           nome, cat:$("#eiCat").value.trim()||"Outros", modelo:$("#eiModelo").value.trim(),
           placas:parseInt($("#eiPlacas").value,10)||0, modulos:parseInt($("#eiModulos").value,10)||0,
           qtd:Math.max(0,parseInt($("#eiQtd").value,10)||0), manut:Math.max(0,parseInt($("#eiManut").value,10)||0),
+          res:$("#eiRes").value.trim(), tam:$("#eiTam").value.trim(), pixel:$("#eiPixel").value.trim(), ppc:parseInt($("#eiPpc").value,10)||0,
           obs:$("#eiObs").value.trim(), link:$("#eiLink").value.trim(),
           img:esImgTmp||(antes&&antes.img)||"", codigo:antes?antes.codigo:esCodigo()
         };
+        if(!esCats().includes(obj.cat)) await setDoc(doc(db,"es_cats",esSlug(obj.cat)),{nome:obj.cat});
         await setDoc(doc(db,"es_itens",esEdit||crypto.randomUUID()),obj);
         esEdit=null; esImgTmp=null; toast("Item salvo"); break;
       }
