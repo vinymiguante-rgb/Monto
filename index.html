@@ -332,6 +332,15 @@ document.addEventListener("change",e=>{
 });
 
 document.addEventListener("change",e=>{
+  if(!e.target.dataset||!e.target.dataset.esFotoRapida||!e.target.files[0]) return;
+  const id=e.target.dataset.esFotoRapida;
+  lerFoto(e.target.files[0],420,async d=>{
+    try{ await updateDoc(doc(db,"es_itens",id),{img:d}); toast("Foto atualizada"); }
+    catch(err){ toast("Erro ao salvar foto: "+err.code); }
+  });
+});
+
+document.addEventListener("change",e=>{
   if(e.target.id!=="eiImg"||!e.target.files[0]) return;
   const im=new Image();
   im.onload=()=>{
@@ -1687,7 +1696,7 @@ function esCardItem(id,it,adm){
     ${it.obs?`<small class="mut">${esc(it.obs)}</small>`:""}
     ${contagemHtml}
     ${adm?`<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:10px;align-items:center">${stepper("qtd",r.tot,"Total")}${stepper("manut",r.man,"Manut.")}
-      <div class="row" style="gap:6px;margin-left:auto;flex-wrap:wrap"><button class="sec" data-a="esEditar" data-v="${id}">Editar</button><button class="sec" data-a="esDuplicar" data-v="${id}">Duplicar</button><button class="sec" data-a="esEtiqueta" data-v="${id}">Etiqueta</button><button class="perigo" data-a="esDelItem" data-v="${id}">Excluir</button></div></div>`:""}
+      <div class="row" style="gap:6px;margin-left:auto;flex-wrap:wrap"><label class="sec" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;margin:0">📷 Foto<input type="file" accept="image/*" data-es-foto-rapida="${id}" style="display:none"></label><button class="sec" data-a="esEditar" data-v="${id}">Editar</button><button class="sec" data-a="esDuplicar" data-v="${id}">Duplicar</button><button class="sec" data-a="esEtiqueta" data-v="${id}">Etiqueta</button><button class="perigo" data-a="esDelItem" data-v="${id}">Excluir</button></div></div>`:""}
   </div>`;
 }
 function esItensHtml(adm){
