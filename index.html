@@ -159,6 +159,7 @@ input:focus,select:focus,textarea:focus{border-color:#f472b6;box-shadow:0 0 0 3p
 .es-stepper b{min-width:26px;text-align:center}
 .es-stepper button{padding:2px 10px;border-radius:999px;min-width:0}
 .es-empty{text-align:center;padding:24px;border:1px dashed var(--line);border-radius:16px;color:var(--mut)}
+.es-pick-row{display:flex;align-items:center;gap:10px;padding:8px 2px;border-bottom:1px solid var(--line)}
 .es-filtros{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 /* ===== Fundo e cartões v22 ===== */
 body{background:
@@ -332,15 +333,6 @@ document.addEventListener("change",e=>{
 });
 
 document.addEventListener("change",e=>{
-  if(!e.target.dataset||!e.target.dataset.esFotoRapida||!e.target.files[0]) return;
-  const id=e.target.dataset.esFotoRapida;
-  lerFoto(e.target.files[0],420,async d=>{
-    try{ await updateDoc(doc(db,"es_itens",id),{img:d}); toast("Foto atualizada"); }
-    catch(err){ toast("Erro ao salvar foto: "+err.code); }
-  });
-});
-
-document.addEventListener("change",e=>{
   if(e.target.id!=="eiImg"||!e.target.files[0]) return;
   const im=new Image();
   im.onload=()=>{
@@ -354,12 +346,32 @@ document.addEventListener("change",e=>{
 });
 
 document.addEventListener("change",e=>{
-  if(e.target.id==="esBusca"){ esBusca=e.target.value; render(); }
   if(e.target.id==="esFiltroCat"){ esFiltroCat=e.target.value; render(); }
   if(e.target.id==="eiTam"){ const p=document.getElementById("eiPpc"); if(p && !p.value) p.value=esPpcPadrao(e.target.value); }
 });
 
 document.addEventListener("input",e=>{ if(["eiTam","eiPixel","eiPpc","eiQtd","eiRes"].includes(e.target.id)) esAtualizaCalc(); });
+
+document.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.id==="esBusca"){
+    esBusca=t.value;
+    const w=document.querySelector(".es-wrap");
+    if(w){ w.outerHTML=telaEstoque(); const b=document.getElementById("esBusca"); if(b){ b.focus(); const n=b.value.length; b.setSelectionRange(n,n); } }
+  }
+  if(t.id==="esPickBusca"){
+    esPickBusca=t.value; const p=document.getElementById("esPicker");
+    if(p){ p.innerHTML=esPickerHtml(); const b=document.getElementById("esPickBusca"); if(b){ b.focus(); const n=b.value.length; b.setSelectionRange(n,n); } }
+  }
+  if(t.classList&&t.classList.contains("es-pqty")){
+    const q=Math.max(0,parseInt(t.value,10)||0);
+    if(q>0) esCarrinho[t.dataset.id]=q; else delete esCarrinho[t.dataset.id];
+    esAtualizaResumoSaida();
+  }
+});
+document.addEventListener("change",e=>{
+  if(e.target.id==="elIni"||e.target.id==="elFim") esRerenderPicker();
+});
 
 onAuthStateChanged(auth,u=>{
   user=u;
@@ -1644,11 +1656,13 @@ function esBarra(){
   return `<div class="es-bar"><input id="esBusca" type="search" placeholder="Buscar por nome, código, modelo" value="${esc(esBusca)}">
     <select id="esFiltroCat"><option value="">Todos os tipos</option>${esCats().map(c=>`<option ${c===esFiltroCat?"selected":""}>${esc(c)}</option>`).join("")}</select></div>`;
 }
+const esNorm=s=>String(s??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
 function esPassa(it){
   if(esFiltroCat && (it.cat||"")!==esFiltroCat) return false;
-  const q=esBusca.trim().toLowerCase();
+  const q=esNorm(esBusca).trim();
   if(!q) return true;
-  return [it.nome,it.modelo,it.codigo,it.cat,it.obs].some(x=>String(x||"").toLowerCase().includes(q));
+  const campos=[it.nome,it.modelo,it.codigo,it.cat,it.obs,it.tam,it.pixel,it.res].map(esNorm).join(" | ");
+  return q.split(/\s+/).every(t=>campos.includes(t));
 }
 function telaEstoque(){
   if(!esPodeVer()) return `<section class="es-wrap"><div class="es-head"><span style="font-size:28px">🔒</span><div><h2 class="secao" style="margin:0">Estoque</h2><small class="mut">acesso restrito à equipe autorizada</small></div></div><div class="es-empty">Fale com o administrador para liberar seu acesso ao estoque.</div></section>`;
@@ -1696,7 +1710,7 @@ function esCardItem(id,it,adm){
     ${it.obs?`<small class="mut">${esc(it.obs)}</small>`:""}
     ${contagemHtml}
     ${adm?`<div class="row" style="margin-top:10px;flex-wrap:wrap;gap:10px;align-items:center">${stepper("qtd",r.tot,"Total")}${stepper("manut",r.man,"Manut.")}
-      <div class="row" style="gap:6px;margin-left:auto;flex-wrap:wrap"><label class="sec" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;margin:0">📷 Foto<input type="file" accept="image/*" data-es-foto-rapida="${id}" style="display:none"></label><button class="sec" data-a="esEditar" data-v="${id}">Editar</button><button class="sec" data-a="esDuplicar" data-v="${id}">Duplicar</button><button class="sec" data-a="esEtiqueta" data-v="${id}">Etiqueta</button><button class="perigo" data-a="esDelItem" data-v="${id}">Excluir</button></div></div>`:""}
+      <div class="row" style="gap:6px;margin-left:auto;flex-wrap:wrap"><button class="sec" data-a="esEditar" data-v="${id}">Editar</button><button class="sec" data-a="esDuplicar" data-v="${id}">Duplicar</button><button class="sec" data-a="esEtiqueta" data-v="${id}">Etiqueta</button><button class="perigo" data-a="esDelItem" data-v="${id}">Excluir</button></div></div>`:""}
   </div>`;
 }
 function esItensHtml(adm){
@@ -1781,19 +1795,57 @@ function esKitsHtml(adm){
     ${adm?`<div class="row" style="margin-top:8px;gap:6px"><button class="sec" data-a="esEditarKit" data-v="${id}">Editar</button><button class="perigo" data-a="esDelKit" data-v="${id}">Excluir kit</button></div>`:""}</div>`).join(""):`<div class="es-empty">Nenhum kit ainda.</div>`;
   return h;
 }
+let esCarrinho={}, esPickBusca="";
+function esDatasForm(){ return {ini:document.getElementById("elIni")?.value||hojeISO(), fim:document.getElementById("elFim")?.value||hojeISO()}; }
+function esResumoHtml(){
+  const ids=Object.keys(esCarrinho).filter(i=>esCarrinho[i]>0);
+  if(!ids.length) return `<span class="mut">Nenhum item escolhido ainda.</span>`;
+  const un=ids.reduce((a,i)=>a+esCarrinho[i],0);
+  return `<b>${ids.length} item(ns) · ${un} unidades</b><br><small>${ids.map(i=>`${esc(S.es.itens[i]?.nome||"?")} × ${esCarrinho[i]}`).join(" · ")}</small>`;
+}
+function esAtualizaResumoSaida(){ const el=document.getElementById("esResumoSaida"); if(el) el.innerHTML=esResumoHtml(); }
+function esPickerHtml(){
+  const {ini,fim}=esDatasForm();
+  const q=esNorm(esPickBusca).trim();
+  const bate=t=>!q||q.split(/\s+/).every(x=>esNorm(t).includes(x));
+  const kits=Object.entries(S.es.kits||{}).filter(([,k])=>bate(k.nome));
+  const itens=esItens().filter(([,it])=>bate([it.nome,it.codigo,it.cat,it.modelo,it.tam].join(" | ")));
+  const kitHtml=kits.length?`<div class="es-cat">Kits</div>`+kits.map(([id,k])=>{
+    const monta=esKitMontavel(id,ini,fim);
+    return `<div class="es-pick-row"><div style="flex:1;min-width:0"><b>${esc(k.nome)}</b><br><small class="mut">monta ${monta} agora</small></div>
+      <button class="sec" type="button" data-a="esCarKit" data-v="${id}">+ kit</button></div>`;
+  }).join(""):"";
+  const itHtml=itens.length?`<div class="es-cat">Itens</div>`+itens.map(([id,it])=>{
+    const livre=esLivre(id,ini,fim,esEditLoc), n=esCarrinho[id]||0;
+    return `<div class="es-pick-row"><div style="flex:1;min-width:0"><b>${esc(it.nome)}</b><br><small class="mut">${esc(it.codigo||"")} · livre ${livre}</small></div>
+      <div class="es-stepper"><button class="sec" type="button" data-a="esCarAdd" data-v="${id}|-1">−</button>
+      <input class="es-pqty" data-id="${id}" type="number" min="0" value="${n}" style="width:58px;text-align:center">
+      <button class="sec" type="button" data-a="esCarAdd" data-v="${id}|1">+</button></div></div>`;
+  }).join(""):"";
+  return (kitHtml+itHtml)||`<div class="es-empty">Nenhum item encontrado.</div>`;
+}
+function esRerenderPicker(){ const p=document.getElementById("esPicker"); if(p) p.innerHTML=esPickerHtml(); esAtualizaResumoSaida(); }
 function esLocHtml(adm){
   const hoje=hojeISO();
   const ed=esEditLoc&&S.es.loc[esEditLoc]?S.es.loc[esEditLoc]:null;
-  const txt=ed?Object.entries(ed.itens||{}).map(([i,q])=>`${S.es.itens[i]?.nome||i}; ${q}`).join("\n"):"";
-  const form=adm?`<div class="card"><b>${ed?"Editar saída":"Nova saída"}</b>
-    <label>Nome do evento / destino</label><input id="elCliente" type="text" placeholder="Ex: Nova 2027" value="${esc(ed?.cliente||"")}">
-    <label>Tipo de saída</label><select id="elDestino">${["Evento","Showroom","Manutenção","Outro"].map(d=>`<option ${(ed?.destino||"Evento")===d?"selected":""}>${d}</option>`).join("")}</select>
-    <div class="row"><div style="flex:1"><label>Saída</label><input id="elIni" type="date" value="${ed?.ini||hoje}"></div><div style="flex:1"><label>Retorno previsto</label><input id="elFim" type="date" value="${ed?.fim||hoje}"></div></div>
-    <label>Itens ou kits (uma linha cada: nome; quantidade)</label>
-    <textarea id="elItens" rows="5" placeholder="Painel LED P3; 10&#10;Kit Palco Pequeno; 1">${esc(txt)}</textarea>
+  const opts=["Evento","Showroom","Manutenção","Outro"].map(d=>`<option ${(ed?.destino||"Evento")===d?"selected":""}>${d}</option>`).join("");
+  const form=adm?`<div class="card"><b>${ed?"Editar saída":"Nova saída de material"}</b>
+    <div class="row"><div style="flex:1"><label>Evento / destino</label><input id="elCliente" type="text" placeholder="Ex: Nova 2027" value="${esc(ed?.cliente||"")}"></div>
+    <div style="flex:1"><label>Tipo</label><select id="elDestino">${opts}</select></div></div>
+    <div class="row"><div style="flex:1"><label>Data de saída</label><input id="elIni" type="date" value="${ed?.ini||hoje}"></div>
+    <div style="flex:1"><label>Devolução prevista</label><input id="elFim" type="date" value="${ed?.fim||hoje}"></div></div>
+    <label>Responsável pela retirada</label><input id="elResp" type="text" placeholder="Nome completo" value="${esc(ed?.responsavel||"")}">
+    <div class="row"><div style="flex:1"><label>Telefone</label><input id="elTel" type="text" value="${esc(ed?.telefone||"")}"></div>
+    <div style="flex:1"><label>Documento (RG ou CPF)</label><input id="elDoc" type="text" value="${esc(ed?.documento||"")}"></div></div>
+    <label>Itens que saem</label>
+    <input id="esPickBusca" type="search" placeholder="Buscar item, kit, código ou tipo" value="${esc(esPickBusca)}">
+    <div id="esPicker" style="margin-top:6px">${esPickerHtml()}</div>
+    <div class="card" style="margin:10px 0 0;padding:10px"><div id="esResumoSaida">${esResumoHtml()}</div></div>
     <label>Observações</label><input id="elObs" type="text" placeholder="Ex: levar cabo extra" value="${esc(ed?.obs||"")}">
-    <div class="row" style="margin-top:10px;gap:8px"><button data-a="esSalvarLoc">${ed?"Salvar alterações":"Dar saída"}</button>${ed?`<button class="sec" data-a="esCancelarLoc">Cancelar</button>`:""}</div>
-    <p><small class="mut">Só registra se houver saldo livre em todo o período.</small></p></div>`:"";
+    <label style="display:flex;gap:10px;align-items:flex-start;font-weight:400;margin-top:12px;line-height:1.45"><input id="elTermo" type="checkbox" ${ed?"checked":""} style="width:auto;margin-top:3px">
+      <span>Declaro que conferi os itens acima, recebi em perfeito estado e me responsabilizo pela guarda, pelo uso correto e pela devolução integral na data prevista, respondendo por danos ou extravios.</span></label>
+    <div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap"><button data-a="esSalvarSaida">${ed?"Salvar alterações":"Registrar saída e termo"}</button>${ed?`<button class="sec" data-a="esCancelarLoc">Cancelar</button>`:""}<button class="sec" data-a="esRelatorio">Relatório de saídas (PDF)</button></div>
+  </div>`:"";
   const filtros=[["todas","Todas"],["andamento","Em andamento"],["atrasada","Atrasadas"],["devolvida","Devolvidas"]];
   const barra=`<div class="es-filtros">${filtros.map(([k,n])=>`<button class="${esFiltroLoc===k?"on":"sec"}" data-a="esFiltroLoc" data-v="${k}">${n}</button>`).join("")}</div>`;
   const situacao=l=>l.status==="devolvida"?"devolvida":(l.fim<hoje?"atrasada":"andamento");
@@ -1804,11 +1856,54 @@ function esLocHtml(adm){
     return `<div class="es-item" style="border-left-color:${cor}">
       <div class="tt"><b>${esc(l.cliente)}</b>${pill(sit==="andamento"?"em andamento":sit,corSit)}</div>
       <div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap">${pill(esc(l.destino||"Evento"),cor)}<small class="mut">${esc(l.ini)} → ${esc(l.fim)}</small></div>
+      ${l.responsavel?`<small class="mut">Responsável: ${esc(l.responsavel)}${l.termoAceito?" · termo assinado":""}</small>`:""}
       <p><small>${Object.entries(l.itens||{}).map(([i,q])=>`${esc(S.es.itens[i]?.nome||"item removido")} × ${q}`).join(" · ")}</small></p>
       ${l.obs?`<small class="mut">${esc(l.obs)}</small>`:""}
-      ${adm?`<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">${l.status!=="devolvida"?`<button data-a="esDevolver" data-v="${id}">Registrar retorno</button>`:""}<button class="sec" data-a="esEditarLoc" data-v="${id}">Editar</button><button class="perigo" data-a="esDelLoc" data-v="${id}">Excluir</button></div>`:""}</div>`;
+      ${adm?`<div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap"><button class="sec" data-a="esTermo" data-v="${id}">Termo (PDF)</button>${l.status!=="devolvida"?`<button data-a="esDevolver" data-v="${id}">Registrar retorno</button>`:""}<button class="sec" data-a="esEditarLoc" data-v="${id}">Editar</button><button class="perigo" data-a="esDelLoc" data-v="${id}">Excluir</button></div>`:""}</div>`;
   }).join(""):`<div class="es-empty">Nenhuma saída nessa situação.</div>`;
   return form+barra+lista;
+}
+function esAbrirHtml(titulo,corpo){
+  const w=window.open("","_blank");
+  if(!w){ toast("Libere pop-up para abrir o PDF"); return; }
+  w.document.write(`<html><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>
+  body{font-family:Arial,sans-serif;color:#111;padding:28px;font-size:12px;line-height:1.4}
+  h1{font-size:18px;margin:0 0 2px} h2{font-size:14px;margin:18px 0 6px}
+  .sub{color:#555;margin-bottom:14px}
+  table{width:100%;border-collapse:collapse;margin-top:6px} td,th{border:1px solid #bbb;padding:6px;text-align:left;vertical-align:top}
+  th{background:#eef2ff;width:18%} .termo{border:1px solid #888;padding:12px;margin-top:18px}
+  .ass{display:flex;gap:40px;margin-top:44px} .ass div{flex:1;border-top:1px solid #111;padding-top:6px;font-size:11px}
+  </style></head><body>${corpo}<script>window.onload=()=>window.print();<\/script></body></html>`);
+  w.document.close();
+}
+function esSaidaCorpo(l){
+  const linhas=Object.entries(l.itens||{}).map(([i,q])=>{ const it=S.es.itens[i]||{}; return `<tr><td>${esc(it.codigo||"")}</td><td>${esc(it.nome||"item removido")}</td><td>${esc(it.modelo||it.cat||"")}</td><td style="text-align:center">${q}</td><td>&nbsp;</td></tr>`; }).join("");
+  return `<h1>Termo de responsabilidade · saída de material</h1>
+  <div class="sub">Montô · emitido em ${new Date().toLocaleDateString("pt-BR")}</div>
+  <table><tr><th>Evento / destino</th><td>${esc(l.cliente)} (${esc(l.destino||"Evento")})</td></tr>
+  <tr><th>Saída</th><td>${esc(l.ini)}</td></tr>
+  <tr><th>Devolução prevista</th><td>${esc(l.fim)}</td></tr>
+  <tr><th>Responsável</th><td>${esc(l.responsavel||"—")}</td></tr>
+  <tr><th>Documento</th><td>${esc(l.documento||"—")}</td></tr>
+  <tr><th>Telefone</th><td>${esc(l.telefone||"—")}</td></tr></table>
+  <h2>Materiais retirados</h2>
+  <table><tr><th>Código</th><th>Item</th><th>Modelo / tipo</th><th>Qtd.</th><th>Conferido</th></tr>${linhas}</table>
+  ${l.obs?`<p><b>Observações:</b> ${esc(l.obs)}</p>`:""}
+  <div class="termo"><b>Declaração</b><br>Declaro que conferi os materiais listados acima, recebi em perfeito estado de conservação e funcionamento, e me responsabilizo pela guarda, pelo uso correto e pela devolução integral na data prevista, respondendo por danos, perdas ou extravios.</div>
+  <div class="ass"><div>Responsável pela retirada<br>${esc(l.responsavel||"")}</div><div>Entregue por (estoque)</div></div>
+  <p style="margin-top:22px;font-size:11px">Devolução em ____/____/______ · Conferido por: ______________________</p>`;
+}
+function esRelatorioCorpo(){
+  const hoje=hojeISO();
+  const locs=Object.values(S.es.loc||{}).sort((a,b)=>(a.ini||"").localeCompare(b.ini||""));
+  const fora={}; locs.forEach(l=>{ if(l.status!=="devolvida") Object.entries(l.itens||{}).forEach(([i,q])=>fora[i]=(fora[i]||0)+Number(q)); });
+  const forHtml=Object.entries(fora).map(([i,q])=>`<tr><td>${esc(S.es.itens[i]?.codigo||"")}</td><td>${esc(S.es.itens[i]?.nome||"?")}</td><td style="text-align:center">${q}</td></tr>`).join("");
+  const linhas=locs.map(l=>`<tr><td>${esc(l.ini)} → ${esc(l.fim)}</td><td>${esc(l.cliente)}<br><small>${esc(l.destino||"Evento")}</small></td><td>${esc(l.responsavel||"—")}</td><td>${Object.entries(l.itens||{}).map(([i,q])=>`${esc(S.es.itens[i]?.nome||"?")} × ${q}`).join("<br>")}</td><td>${l.status==="devolvida"?"Devolvida":(l.fim<hoje?"<b>Atrasada</b>":"Em aberto")}</td></tr>`).join("");
+  return `<h1>Relatório de saídas de material</h1><div class="sub">Montô · gerado em ${new Date().toLocaleString("pt-BR")}</div>
+  <h2>Material fora do galpão agora</h2>
+  <table><tr><th>Código</th><th>Item</th><th>Quantidade</th></tr>${forHtml||'<tr><td colspan="3">Nada fora do galpão.</td></tr>'}</table>
+  <h2>Histórico de saídas</h2>
+  <table><tr><th>Período</th><th>Evento / destino</th><th>Responsável</th><th>Itens</th><th>Situação</th></tr>${linhas||'<tr><td colspan="5">Sem saídas registradas.</td></tr>'}</table>`;
 }
 function esDispHtml(){
   const ini=esIni||hojeISO(), fim=esFim||ini;
@@ -2423,21 +2518,36 @@ document.addEventListener("click",async e=>{
       case "esEditarKit": esEditKit=v; esAba="kits"; render(); break;
       case "esCancelarKit": esEditKit=null; render(); break;
       case "esDelKit": await confirmaAcao("esk:"+v, async()=>{ await deleteDoc(doc(db,"es_kits",v)); toast("Kit excluído"); }); break;
-      case "esSalvarLoc": {
+      case "esCarAdd": {
+        const [id,d]=v.split("|"); const nv=Math.max(0,(esCarrinho[id]||0)+Number(d));
+        if(nv>0) esCarrinho[id]=nv; else delete esCarrinho[id];
+        esRerenderPicker(); break;
+      }
+      case "esCarKit": {
+        const k=S.es.kits[v]; if(!k) break;
+        Object.entries(k.itens).forEach(([i,q])=>esCarrinho[i]=(esCarrinho[i]||0)+q);
+        esRerenderPicker(); break;
+      }
+      case "esSalvarSaida": {
         const cliente=$("#elCliente").value.trim(), ini=$("#elIni").value, fim=$("#elFim").value, destino=$("#elDestino").value;
-        if(!cliente||!ini||!fim||fim<ini){ toast("Preencha o evento/destino e um período válido"); break; }
-        const {itens,ign}=esLinhas($("#elItens").value,true);
-        if(ign.length){ toast("Não encontrei: "+ign.join(", ")); break; }
-        if(!Object.keys(itens).length){ toast("Informe os itens da saída"); break; }
+        const resp=$("#elResp").value.trim(), tel=$("#elTel").value.trim(), docu=$("#elDoc").value.trim(), obs=$("#elObs").value.trim();
+        if(!cliente){ toast("Informe o evento ou destino"); break; }
+        if(!ini||!fim||fim<ini){ toast("Confira as datas"); break; }
+        if(!resp){ toast("Informe o responsável pela retirada"); break; }
+        const itens={}; Object.entries(esCarrinho).forEach(([i,q])=>{ if(q>0) itens[i]=q; });
+        if(!Object.keys(itens).length){ toast("Escolha os itens que vão sair"); break; }
+        if(!$("#elTermo").checked){ toast("Marque a declaração de responsabilidade"); break; }
         const falta=Object.entries(itens).filter(([id,q])=>q>esLivre(id,ini,fim,esEditLoc)).map(([id,q])=>`${S.es.itens[id].nome} (livre ${esLivre(id,ini,fim,esEditLoc)}, pedido ${q})`);
         if(falta.length){ toast("Sem saldo: "+falta.join("; ")); break; }
-        const dados={cliente,destino,ini,fim,itens,obs:$("#elObs").value.trim()};
+        const dados={cliente,destino,ini,fim,itens,obs,responsavel:resp,telefone:tel,documento:docu,termoAceito:true,termoEm:new Date().toISOString()};
         if(esEditLoc){ await setDoc(doc(db,"es_loc",esEditLoc),{...S.es.loc[esEditLoc],...dados}); esEditLoc=null; toast("Saída atualizada"); }
         else { await setDoc(doc(db,"es_loc",crypto.randomUUID()),{...dados,status:"ativa",criadoEm:Date.now()}); toast("Saída registrada"); }
-        break;
+        esCarrinho={}; esPickBusca=""; break;
       }
-      case "esEditarLoc": esEditLoc=v; esAba="loc"; render(); break;
-      case "esCancelarLoc": esEditLoc=null; render(); break;
+      case "esTermo": { const l=S.es.loc[v]; if(l) esAbrirHtml("Termo de responsabilidade",esSaidaCorpo(l)); break; }
+      case "esRelatorio": esAbrirHtml("Relatório de saídas",esRelatorioCorpo()); break;
+      case "esEditarLoc": esEditLoc=v; esCarrinho={...(S.es.loc[v]?.itens||{})}; esAba="loc"; render(); break;
+      case "esCancelarLoc": esEditLoc=null; esCarrinho={}; render(); break;
       case "esDevolver": await updateDoc(doc(db,"es_loc",v),{status:"devolvida"}); toast("Retorno registrado"); break;
       case "esDelLoc": await confirmaAcao("esl:"+v, async()=>{ await deleteDoc(doc(db,"es_loc",v)); toast("Saída excluída"); }); break;
       case "hkAddHack": {
